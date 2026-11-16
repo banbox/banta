@@ -321,10 +321,44 @@ func AROONOSC(high, low *Series, period int) *Series { return AroonOsc(high, low
 func Ichimoku(high, low, close *Series, conversion, base, span int) (*Series, *Series, *Series, *Series, *Series) {
 	r := close.To("_ichimoku", conversion*1000000+base*1000+span)
 	if !r.Cached() {
-		a, b, c, d, e := tav.Ichimoku(hist(high), hist(low), hist(close), conversion, base, span)
-		r.Append([]float64{last(a), last(b), last(c), last(d), last(e)})
+		n := close.Len()
+		if conversion <= 0 || base <= 0 || span <= 0 || high.Len() != n || low.Len() != n {
+			// Keep the vector implementation's behavior for invalid periods and
+			// unequal histories, including panics from earlier prefix positions.
+			a, b, c, d, e := tav.Ichimoku(hist(high), hist(low), hist(close), conversion, base, span)
+			r.Append([]float64{last(a), last(b), last(c), last(d), last(e)})
+		} else {
+			conv := ichimokuMidpoint(high, low, conversion)
+			bas := ichimokuMidpoint(high, low, base)
+			a, lag := math.NaN(), math.NaN()
+			if !math.IsNaN(conv) && !math.IsNaN(bas) {
+				a = (conv + bas) / 2
+			}
+			if n > base {
+				lag = close.Get(base)
+			}
+			r.Append([]float64{conv, bas, a, ichimokuMidpoint(high, low, span), lag})
+		}
 	}
 	return r, r.Cols[0], r.Cols[1], r.Cols[2], r.Cols[3]
+}
+
+// Scan only the last window, in tav.maxMin's oldest-to-newest order.
+// In particular, an initial NaN remains NaN while later NaNs are ignored.
+func ichimokuMidpoint(high, low *Series, period int) float64 {
+	if high.Len() < period {
+		return math.NaN()
+	}
+	u, d := high.Get(period-1), low.Get(period-1)
+	for i := period - 2; i >= 0; i-- {
+		if v := high.Get(i); v > u {
+			u = v
+		}
+		if v := low.Get(i); v < d {
+			d = v
+		}
+	}
+	return (u + d) / 2
 }
 
 func KST(obj *Series, r1, r2, r3, r4, s1, s2, s3, s4 int) *Series {
