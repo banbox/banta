@@ -30,7 +30,7 @@ func PivotHigh(src *Series, left, right int) *Series {
 }
 
 func CDL3INSIDE(open, high, low, close *Series) *Series {
-	res := close.To("_cdl3inside", 0)
+	res := close.To("_cdl3inside", pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
 	if !res.Cached() {
 		if close.Len() < 3 {
 			res.Append(0.0)
@@ -51,7 +51,7 @@ func CDL3INSIDE(open, high, low, close *Series) *Series {
 }
 
 func CDL3LINESTRIKE(open, high, low, close *Series) *Series {
-	res := close.To("_cdl3linestrike", 0)
+	res := close.To("_cdl3linestrike", pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
 	if !res.Cached() {
 		if close.Len() < 4 {
 			res.Append(0.0)
@@ -72,7 +72,7 @@ func CDL3LINESTRIKE(open, high, low, close *Series) *Series {
 }
 
 func CDL3OUTSIDE(open, high, low, close *Series) *Series {
-	res := close.To("_cdl3outside", 0)
+	res := close.To("_cdl3outside", pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
 	if !res.Cached() {
 		if close.Len() < 3 {
 			res.Append(0.0)
@@ -100,7 +100,7 @@ func CDLDRAGONFLYDOJI(open, high, low, close *Series) *Series {
 }
 
 func CDLENGULFING(open, high, low, close *Series) *Series {
-	res := close.To("_cdlengulfing", 0)
+	res := close.To("_cdlengulfing", pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
 	if !res.Cached() {
 		if close.Len() < 2 {
 			res.Append(0.0)
@@ -128,7 +128,7 @@ func CDLGRAVESTONEDOJI(open, high, low, close *Series) *Series {
 }
 
 func CDLHAMMER(open, high, low, close *Series) *Series {
-	res := close.To("_cdlhammer", 0)
+	res := close.To("_cdlhammer", pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
 	if !res.Cached() {
 		if close.Len() == 0 {
 			res.Append(math.NaN())
@@ -191,7 +191,7 @@ func candleParts(o, h, l, c float64) (body, upper, lower float64) {
 }
 
 func candlePatternSingle(open, high, low, close *Series, key string, match func(float64, float64, float64, float64) bool) *Series {
-	res := close.To(key, 0)
+	res := close.To(key, pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
 	if !res.Cached() {
 		if match(open.Get(0), high.Get(0), low.Get(0), close.Get(0)) {
 			res.Append(100.0)

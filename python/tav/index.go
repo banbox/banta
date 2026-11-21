@@ -421,5 +421,47 @@ func MAMA(data []float64, fast, slow float64) [2][]float64 {
 	a, b := banta_tav.MAMA(data, fast, slow)
 	return [2][]float64{a, b}
 }
+func EhlersMAMA(data []float64, fastLimit, slowLimit float64) [2][]float64 {
+	a, b := banta_tav.EhlersMAMA(data, fastLimit, slowLimit)
+	return [2][]float64{a, b}
+}
 func Fisher(high, low []float64, period int) []float64 { return banta_tav.Fisher(high, low, period) }
+func FisherTransform(high, low []float64, period int) [2][]float64 {
+	f, t := banta_tav.FisherTransform(high, low, period)
+	return [2][]float64{f, t}
+}
+func WilderDX(high, low, close []float64, period int) []float64 {
+	return banta_tav.WilderDX(high, low, close, period)
+}
+func StandardVPCI(close, volume []float64, shortPeriod, longPeriod int) []float64 {
+	return banta_tav.StandardVPCI(close, volume, shortPeriod, longPeriod)
+}
+func Supertrend(high, low, close []float64, period int, multiplier float64) []float64 {
+	return banta_tav.Supertrend(high, low, close, period, multiplier)
+}
+func SupertrendDir(high, low, close []float64, period int, multiplier float64) [2][]float64 {
+	line, dir := banta_tav.SupertrendDir(high, low, close, period, multiplier)
+	return [2][]float64{line, dir}
+}
+func WillRHL(high, low, close []float64, period int) []float64 {
+	return banta_tav.WillRHL(high, low, close, period)
+}
+func MFIHLCV(high, low, close, volume []float64, period int) []float64 {
+	return banta_tav.MFIHLCV(high, low, close, volume, period)
+}
+func CHOPHLC(high, low, close []float64, period int) []float64 {
+	return banta_tav.CHOPHLC(high, low, close, period)
+}
+func CMFHLCV(high, low, close, volume []float64, period int) []float64 {
+	return banta_tav.CMFHLCV(high, low, close, volume, period)
+}
+func ADL(high, low, close, volume []float64) []float64 {
+	return banta_tav.ADL(high, low, close, volume)
+}
+func ADLHLCV(high, low, close, volume []float64) []float64 {
+	return banta_tav.ADLHLCV(high, low, close, volume)
+}
+func EFICV(close, volume []float64, period int) []float64 {
+	return banta_tav.EFICV(close, volume, period)
+}
 func Correlation(a, b []float64, period int) []float64 { return banta_tav.Correlation(a, b, period) }

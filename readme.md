@@ -57,18 +57,27 @@
 | CRSIBy1     |  --  |  community   |        --        |    --     |     --      |  
 | DV          |  --  |      --      |        --        |    --     |     --      |  
 | UTBot       |  --  |      --      |        --        |    --     |      ✔      |  
-| STC         |  --  |      --      |        --        |    --     |      ✔      |  
+| STC         |  --  |      --      |        --        |    --     |      ✔      |
+| EhlersMAMA  |  --  |      ✔~      |        ✔~        |     ✔~    |      ✔~     |
+| FisherTransform | -- |    --      |        --        |     ✔     |      ✔      |
+| WilderDX    |  --  |      ✔       |        ✔         |     ✔     |      ✔      |
+| StandardVPCI|  --  |      --      |        --        |     ✔     |      ✔      |
+| SupertrendDir | -- |      --      |        --        |     ✔     |      ✔      |
 
-```text  
---  This platform does not have the indicator  
-✔  Consistent with this platform's results  
-✔~ Mostly consistent with this platform's results (minor deviations)  
-Ti Inconsistent with this platform's results  
-```  
+```text
+--  This platform does not have the indicator
+✔  Consistent with this platform's results
+✔~ Mostly consistent with this platform's results (minor deviations)
+Ti Inconsistent with this platform's results
+```
+
+### Additional Standard & Series-Level Helpers
+* **Standard Variants (preserving legacy signatures):** `EhlersMAMA(src, fastLimit, slowLimit)` returns `(mama, fama)` using Hilbert phase-rate adaptation; `FisherTransform(high, low, period)` returns `(fisher, trigger)` with `0.33/0.67` smoothing and `±0.999` clamping; `WilderDX(high, low, close, period)` computes Wilder-smoothed `DX`; `StandardVPCI(close, volume, shortPeriod, longPeriod)` computes `VPC × VPR × VM`; `SupertrendDir(high, low, close, period, multiplier)` returns `(line, dir)` with `+1` bull / `-1` bear direction.
+* **Direct `*Series` Helpers:** `WillRHL`, `MFIHLCV`, `CHOPHLC`, `CMFHLCV`, `ADLHLCV`, and `EFICV` accept `*Series` inputs directly without requiring a full `*BarEnv`.
 
 ## How to Use (State-Caching Mode)
-```go  
-import (  
+```go
+import (
 	"fmt"  
 	ta "github.com/banbox/banta"  
 )  

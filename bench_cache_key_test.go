@@ -54,3 +54,23 @@ func BenchmarkCacheKeyCurrentRMA(b *testing.B) {
 		cacheKeyBenchSink = pkey(ikey(20), ikey(0), fkey(math.NaN()))
 	}
 }
+
+func BenchmarkSeriesAddFloatConst(b *testing.B) {
+	e, _ := NewBarEnv("bench", "spot", "BTC/USDT", "1m")
+	_ = e.OnBar(60000, 99, 101, 98, 100, 10, 1000, 5, 1)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		cacheKeyBenchSink = len(e.Close.Add(0.11).Data) + len(e.Close.Add(0.14).Data)
+	}
+}
+
+func BenchmarkSeriesCrossFloatConst(b *testing.B) {
+	e, _ := NewBarEnv("bench", "spot", "BTC/USDT", "1m")
+	_ = e.OnBar(60000, 99, 101, 98, 100, 10, 1000, 5, 1)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		cacheKeyBenchSink = e.Close.Cross(100.111) + e.Close.Cross(100.119)
+	}
+}

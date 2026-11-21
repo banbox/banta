@@ -57,12 +57,21 @@
 | DV          |  --  |      --      |        --        |    --     |     --      |
 | UTBot       |  --  |      --      |        --        |    --     |      ✔      |
 | STC         |  --  |      --      |        --        |    --     |      ✔      |
+| EhlersMAMA  |  --  |      ✔~      |        ✔~        |     ✔~    |      ✔~     |
+| FisherTransform | -- |    --      |        --        |     ✔     |      ✔      |
+| WilderDX    |  --  |      ✔       |        ✔         |     ✔     |      ✔      |
+| StandardVPCI|  --  |      --      |        --        |     ✔     |      ✔      |
+| SupertrendDir | -- |      --      |        --        |     ✔     |      ✔      |
 ```text
 -- 此平台没有该指标
 ✔  和此平台计算结果一致
 ✔~ 和此平台计算结果基本一致(有一定偏差)
 Ti  和此平台计算结果不一致 
 ```
+
+### 标准变体与直接序列（`*Series`）便捷函数
+* **标准指标实现（保留旧同名函数兼容历史策略）：** `EhlersMAMA(src, fastLimit, slowLimit)` 基于 Hilbert 相位变化率自适应计算 `(mama, fama)`；`FisherTransform(high, low, period)` 含 `0.33/0.67` 递推平滑、`±0.999` 截断并返回 `(fisher, trigger)`；`WilderDX(high, low, close, period)` 提供 Wilder 平滑版 `DX`；`StandardVPCI(close, volume, shortPeriod, longPeriod)` 按 `VPC × VPR × VM` 计算标准量价确认指标；`SupertrendDir(high, low, close, period, multiplier)` 返回 `(line, dir)`（多头 `+1`、空头 `-1`、预热期 `NaN`）。
+* **直接传 `*Series` 便捷函数：** `WillRHL`、`MFIHLCV`、`CHOPHLC`、`CMFHLCV`、`ADLHLCV`、`EFICV` 支持直接传入自定义或辅助周期 `*Series`，无需构造完整 `*BarEnv`。
 
 ## 如何使用(带状态缓存)
 ```go

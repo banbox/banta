@@ -48,7 +48,7 @@ func Slope(obj *Series, period int) *Series {
 }
 
 func Correlation(a, b *Series, period int) *Series {
-	r := a.To("_correlation", period)
+	r := a.To("_correlation", pkey(ikey(b.ID), ikey(period)))
 	if !r.Cached() {
 		r.Append(last(tav.Correlation(hist(a), hist(b), period)))
 	}

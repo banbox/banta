@@ -204,7 +204,7 @@ DV2 Developed by David Varadi of http://cssanalytics.wordpress.com/
 	  - https://www.reddit.com/r/CapitalistExploits/comments/1d0azms/david_varadis_dv2_indicator_trading_strategies/
 */
 func DV2(h, l, c *Series, period, maLen int) *Series {
-	res := c.To("_dv", period*100+maLen)
+	res := c.To("_dv", pkey(ikey(h.ID), ikey(l.ID), ikey(period), ikey(maLen)))
 	if res.Cached() {
 		return res
 	}
@@ -291,7 +291,7 @@ return (K, D, RSV)
 */
 func KDJBy(high *Series, low *Series, close *Series, period int, sm1 int, sm2 int, maBy string) (*Series, *Series, *Series) {
 	byVal, _ := kdjTypes[maBy]
-	res := high.To("_kdj", period*100000+sm1*1000+sm2*10+byVal)
+	res := high.To("_kdj", pkey(ikey(low.ID), ikey(close.ID), ikey(period*100000+sm1*1000+sm2*10+byVal)))
 	if !res.Cached() {
 		if !res.Cached() {
 			rsv := Stoch(high, low, close, period)
@@ -528,18 +528,21 @@ use KDJ if you want to apply SMA/RMA to this
 suggest period: 14
 */
 func Stoch(high, low, close *Series, period int) *Series {
-	res := high.To("_rsv", period)
+	res := high.To("_rsv", pkey(ikey(low.ID), ikey(close.ID), ikey(period)))
 	if res.Cached() {
 		return res
 	}
 	if !res.Cached() {
 		hhigh := Highest(high, period).Get(0)
 		llow := Lowest(low, period).Get(0)
+		cVal := close.Get(0)
 		maxChg := hhigh - llow
-		if equalNearly(maxChg, 0) {
+		if math.IsNaN(cVal) || math.IsNaN(maxChg) {
+			res.Append(math.NaN())
+		} else if equalNearly(maxChg, 0) {
 			res.Append(50.0)
 		} else {
-			res.Append((close.Get(0) - llow) / maxChg * 100)
+			res.Append((cVal - llow) / maxChg * 100)
 		}
 	}
 	return res
@@ -610,19 +613,27 @@ WillR William's Percent R
 suggest period: 14
 */
 func WillR(e *BarEnv, period int) *Series {
-	res := e.Close.To("_williams_r", period)
+	return WillRHL(e.High, e.Low, e.Close, period)
+}
+
+// WillRHL computes William's Percent R directly from high, low, and close Series.
+func WillRHL(high, low, close *Series, period int) *Series {
+	res := close.To("_williams_r", pkey(ikey(high.ID), ikey(low.ID), ikey(period)))
 	if res.Cached() {
 		return res
 	}
-	if !res.Cached() {
-		lowVal := Lowest(e.Low, period).Get(0)
-		highVal := Highest(e.High, period).Get(0)
-		rangeVal := highVal - lowVal
-		if rangeVal == 0 {
-			res.Append(math.NaN())
-		} else {
-			res.Append((e.Close.Get(0) - highVal) / rangeVal * 100)
-		}
+	if period <= 0 {
+		res.Append(math.NaN())
+		return res
+	}
+	lowVal := Lowest(low, period).Get(0)
+	highVal := Highest(high, period).Get(0)
+	cVal := close.Get(0)
+	rangeVal := highVal - lowVal
+	if math.IsNaN(cVal) || math.IsNaN(rangeVal) || rangeVal == 0 {
+		res.Append(math.NaN())
+	} else {
+		res.Append((cVal - highVal) / rangeVal * 100)
 	}
 	return res
 }
@@ -630,8 +641,7 @@ func WillR(e *BarEnv, period int) *Series {
 // AO is the Awesome Oscillator: SMA(HL2, fast) - SMA(HL2, slow).
 // The output is NaN until both simple moving averages are defined.
 func AO(high, low *Series, fast, slow int) *Series {
-	key := fast*100000 + slow
-	res := high.To("_ao", key)
+	res := high.To("_ao", pkey(ikey(low.ID), ikey(fast), ikey(slow)))
 	if res.Cached() {
 		return res
 	}
@@ -733,10 +743,10 @@ func StochF(high, low, close *Series, period int, smooth ...int) (*Series, *Seri
 	if len(smooth) > 0 && smooth[0] > 0 {
 		d = smooth[0]
 	}
-	key := period*1000 + d
+	key := pkey(ikey(high.ID), ikey(low.ID), ikey(period), ikey(d))
 	k := close.To("_stochf_k", key)
 	raw := close.To("_stochf_raw", key)
-	if k.Len() < close.Len() {
+	if !k.Cached() {
 		value := math.NaN()
 		if period > 0 && close.Len() >= period {
 			hh, ll := high.Get(0), low.Get(0)
@@ -761,7 +771,8 @@ func StochF(high, low, close *Series, period int, smooth ...int) (*Series, *Seri
 
 // Ultimate Oscillator, with the canonical 7/14/28 periods and 4/2/1 weights.
 func ULTOSC(high, low, close *Series, short, medium, long int) *Series {
-	res := close.To("_ultosc", short*1000000+medium*1000+long)
+	key := pkey(ikey(high.ID), ikey(low.ID), ikey(short*1000000+medium*1000+long))
+	res := close.To("_ultosc", key)
 	if !res.Cached() {
 		prev := close.Back(1).Get(0)
 		tr, bp := math.NaN(), math.NaN()
@@ -769,7 +780,6 @@ func ULTOSC(high, low, close *Series, short, medium, long int) *Series {
 			tr = math.Max(high.Get(0), prev) - math.Min(low.Get(0), prev)
 			bp = close.Get(0) - math.Min(low.Get(0), prev)
 		}
-		key := short*1000000 + medium*1000 + long
 		bs := close.To("_ultbp", key)
 		ts := close.To("_ulttr", key)
 		if !bs.Cached() {
@@ -789,11 +799,87 @@ func ULTOSC(high, low, close *Series, short, medium, long int) *Series {
 }
 
 func Fisher(high, low *Series, period int) *Series {
-	r := high.To("_fisher", period)
+	r := high.To("_fisher", pkey(ikey(low.ID), ikey(period)))
 	if !r.Cached() {
 		r.Append(last(tav.Fisher(hist(high), hist(low), period)))
 	}
 	return r
+}
+
+// FisherTransform computes John Ehlers' Fisher Transform and its 1-bar trigger
+// signal line (fisher, trigger) over HL2 using 0.33/0.67 pre-smoothing, ±0.999
+// clamping, and 0.5/0.5 recursive Fisher smoothing.
+func FisherTransform(high, low *Series, period int) (*Series, *Series) {
+	k := pkey(ikey(low.ID), ikey(period))
+	fish := high.To("_fisher_transform", k)
+	trig := high.To("_fisher_trigger", k)
+	if fish.Cached() {
+		return fish, trig
+	}
+	if period < 1 {
+		fish.Append(math.NaN())
+		trig.Append(math.NaN())
+		return fish, trig
+	}
+	s, _ := fish.More.(*fisherTransformState)
+	if s == nil {
+		s = &fisherTransformState{prevOut: math.NaN()}
+		fish.More = s
+		fish.DupMore = func(more interface{}) interface{} {
+			m := more.(*fisherTransformState)
+			return &fisherTransformState{
+				window:   append([]float64(nil), m.window...),
+				prevVal:  m.prevVal,
+				prevFish: m.prevFish,
+				prevOut:  m.prevOut,
+			}
+		}
+	}
+	h, l := high.Get(0), low.Get(0)
+	if math.IsNaN(h) || math.IsNaN(l) {
+		fish.Append(math.NaN())
+		trig.Append(math.NaN())
+		return fish, trig
+	}
+	hl2 := (h + l) * 0.5
+	if len(s.window) < period {
+		s.window = append(s.window, hl2)
+	} else {
+		copy(s.window, s.window[1:])
+		s.window[period-1] = hl2
+	}
+	if len(s.window) < period {
+		fish.Append(math.NaN())
+		trig.Append(math.NaN())
+		return fish, trig
+	}
+	maxH, minL := s.window[0], s.window[0]
+	for i := 1; i < period; i++ {
+		if s.window[i] > maxH {
+			maxH = s.window[i]
+		}
+		if s.window[i] < minL {
+			minL = s.window[i]
+		}
+	}
+	x := 0.0
+	if maxH > minL {
+		x = 2.0 * ((hl2-minL)/(maxH-minL) - 0.5)
+	}
+	val := 0.33*x + 0.67*s.prevVal
+	if val > 0.999 {
+		val = 0.999
+	} else if val < -0.999 {
+		val = -0.999
+	}
+	s.prevVal = val
+	fishVal := 0.5*math.Log((1.0+val)/(1.0-val)) + 0.5*s.prevFish
+	trigVal := s.prevOut
+	s.prevFish = fishVal
+	s.prevOut = fishVal
+	fish.Append(fishVal)
+	trig.Append(trigVal)
+	return fish, trig
 }
 
 func STOCHF(close, high, low *Series, period int, smooth ...int) (*Series, *Series) {
@@ -801,7 +887,7 @@ func STOCHF(close, high, low *Series, period int, smooth ...int) (*Series, *Seri
 }
 
 func WilliamsPercent(high, low, close *Series, period int) *Series {
-	r := close.To("_williams_percent", period)
+	r := close.To("_williams_percent", pkey(ikey(high.ID), ikey(low.ID), ikey(period)))
 	if !r.Cached() {
 		r.Append(last(tav.WilliamsPercent(hist(high), hist(low), hist(close), period)))
 	}
@@ -889,7 +975,7 @@ func CCI(obj *Series, args ...interface{}) *Series {
 			source = HLC3(obj, low, close)
 		}
 	}
-	res := obj.To("_cci", period)
+	res := source.To("_cci", period)
 	if res.Cached() {
 		return res
 	}

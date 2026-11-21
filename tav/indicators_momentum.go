@@ -549,8 +549,15 @@ func UpDown(data []float64, vtype int) []float64 {
 // suggest period: 14
 func WillR(high, low, close []float64, period int) []float64 {
 	n := len(close)
-	if n == 0 || period <= 0 {
+	if n == 0 {
 		return make([]float64, 0)
+	}
+	if period <= 0 {
+		res := make([]float64, n)
+		for i := range res {
+			res[i] = math.NaN()
+		}
+		return res
 	}
 
 	// 确保所有数组长度一致
@@ -584,6 +591,11 @@ func WillR(high, low, close []float64, period int) []float64 {
 	return res
 }
 
+// WillRHL is an alias for WillR matching the stateful Series helper name.
+func WillRHL(high, low, close []float64, period int) []float64 {
+	return WillR(high, low, close, period)
+}
+
 func Fisher(high, low []float64, period int) []float64 {
 	o := make([]float64, len(high))
 	for i := range o {
@@ -608,6 +620,67 @@ func Fisher(high, low []float64, period int) []float64 {
 		o[i] = .5 * math.Log((1+x)/(1-x))
 	}
 	return o
+}
+
+// FisherTransform computes John Ehlers' Fisher Transform and its 1-bar trigger
+// signal line (fisher, trigger) over HL2 using 0.33/0.67 pre-smoothing, ±0.999
+// clamping, and 0.5/0.5 recursive Fisher smoothing.
+func FisherTransform(high, low []float64, period int) ([]float64, []float64) {
+	n := len(high)
+	fishOut := make([]float64, n)
+	trigOut := make([]float64, n)
+	for i := 0; i < n; i++ {
+		fishOut[i] = math.NaN()
+		trigOut[i] = math.NaN()
+	}
+	if period < 1 || n == 0 || len(low) < n {
+		return fishOut, trigOut
+	}
+	window := make([]float64, 0, period)
+	var prevVal, prevFish float64
+	prevOut := math.NaN()
+	for i := 0; i < n; i++ {
+		h, l := high[i], low[i]
+		if math.IsNaN(h) || math.IsNaN(l) {
+			continue
+		}
+		hl2 := (h + l) * 0.5
+		if len(window) < period {
+			window = append(window, hl2)
+		} else {
+			copy(window, window[1:])
+			window[period-1] = hl2
+		}
+		if len(window) < period {
+			continue
+		}
+		maxH, minL := window[0], window[0]
+		for j := 1; j < period; j++ {
+			if window[j] > maxH {
+				maxH = window[j]
+			}
+			if window[j] < minL {
+				minL = window[j]
+			}
+		}
+		x := 0.0
+		if maxH > minL {
+			x = 2.0 * ((hl2-minL)/(maxH-minL) - 0.5)
+		}
+		val := 0.33*x + 0.67*prevVal
+		if val > 0.999 {
+			val = 0.999
+		} else if val < -0.999 {
+			val = -0.999
+		}
+		prevVal = val
+		fish := 0.5*math.Log((1.0+val)/(1.0-val)) + 0.5*prevFish
+		fishOut[i] = fish
+		trigOut[i] = prevOut
+		prevFish = fish
+		prevOut = fish
+	}
+	return fishOut, trigOut
 }
 
 func KDJBy(high, low, close []float64, period int, sm1 int, sm2 int, maBy string) (k, d, rsv []float64) {

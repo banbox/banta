@@ -90,6 +90,11 @@ func CHOP(high, low, close []float64, period int) []float64 {
 	return res
 }
 
+// CHOPHL / CHOPHLC alias for Series helper parity.
+func CHOPHLC(high, low, close []float64, period int) []float64 {
+	return CHOP(high, low, close, period)
+}
+
 // Squeeze reports 1 when two-standard-deviation Bollinger Bands fit inside a
 // 1.5-ATR Keltner Channel, and 0 otherwise.
 func Squeeze(high, low, close []float64, period int) []float64 {
@@ -201,48 +206,62 @@ func Stiffness(data []float64, maLen, stiffLen, stiffMa int) []float64 {
 
 // Supertrend returns the conventional ATR-band trend line.
 func Supertrend(high, low, close []float64, period int, multiplier float64) []float64 {
+	line, _ := SupertrendDir(high, low, close, period, multiplier)
+	return line
+}
 
+// SupertrendDir returns the ATR-band trend line and direction (+1 bull, -1 bear, NaN during warmup).
+func SupertrendDir(high, low, close []float64, period int, multiplier float64) ([]float64, []float64) {
 	n := len(close)
-	out := make([]float64, n)
-	for i := range out {
-		out[i] = math.NaN()
+	line := make([]float64, n)
+	dir := make([]float64, n)
+	for i := 0; i < n; i++ {
+		line[i] = math.NaN()
+		dir[i] = math.NaN()
 	}
-
+	if period < 1 || n == 0 || len(high) < n || len(low) < n {
+		return line, dir
+	}
 	atr := ATR(high, low, close, period)
-	if period < 1 {
-		return out
-	}
 	fu, fl := math.NaN(), math.NaN()
+	prevClose := math.NaN()
 	up := true
 	for i := 0; i < n; i++ {
-		if math.IsNaN(atr[i]) {
+		h, l, c, a := high[i], low[i], close[i], atr[i]
+		if math.IsNaN(a) || math.IsNaN(h) || math.IsNaN(l) || math.IsNaN(c) {
+			if !math.IsNaN(c) {
+				prevClose = c
+			}
 			continue
 		}
-		mid := (high[i] + low[i]) / 2
-		bu, bl := mid+multiplier*atr[i], mid-multiplier*atr[i]
+		mid := (h + l) / 2
+		bu, bl := mid+multiplier*a, mid-multiplier*a
 		if math.IsNaN(fu) {
 			fu, fl = bu, bl
-			up = close[i] >= mid
+			up = c >= mid
 		} else {
-			if bu < fu || close[i-1] > fu {
+			if bu < fu || prevClose > fu {
 				fu = bu
 			}
-			if bl > fl || close[i-1] < fl {
+			if bl > fl || prevClose < fl {
 				fl = bl
 			}
-			if up && close[i] < fl {
+			if up && c < fl {
 				up = false
-			} else if !up && close[i] > fu {
+			} else if !up && c > fu {
 				up = true
 			}
 		}
+		prevClose = c
 		if up {
-			out[i] = fl
+			line[i] = fl
+			dir[i] = 1
 		} else {
-			out[i] = fu
+			line[i] = fu
+			dir[i] = -1
 		}
 	}
-	return out
+	return line, dir
 }
 
 // TR 真实波动范围，对应 stateful 指标实现中的 TR

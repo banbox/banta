@@ -430,3 +430,59 @@ func DX(high, low, close []float64, period int) []float64 {
 	}
 	return o
 }
+
+// WilderDX computes the canonical Wilder-smoothed Directional Movement Index
+// (TA-Lib DX): 100 * |+DI - -DI| / (+DI + -DI).
+func WilderDX(high, low, close []float64, period int) []float64 {
+	n := len(close)
+	out := make([]float64, n)
+	for i := range out {
+		out[i] = math.NaN()
+	}
+	if period < 1 || n == 0 || len(high) < n || len(low) < n {
+		return out
+	}
+	var (
+		prevH, prevL, prevC float64
+		dmPosMA, dmNegMA    float64
+		num                 int
+		hasPrev             bool
+	)
+	alpha := 1.0 / float64(period)
+	for i := 0; i < n; i++ {
+		h, l, c := high[i], low[i], close[i]
+		if math.IsNaN(h) || math.IsNaN(l) || math.IsNaN(c) {
+			continue
+		}
+		if !hasPrev {
+			prevH, prevL, prevC = h, l, c
+			_ = prevC
+			hasPrev = true
+			continue
+		}
+		dmh := h - prevH
+		dml := prevL - l
+		plusDM, minusDM := 0.0, 0.0
+		if dmh > max(dml, 0) {
+			plusDM = dmh
+		} else if dml > max(dmh, 0) {
+			minusDM = dml
+		}
+		prevH, prevL, prevC = h, l, c
+		num++
+		if num <= period-1 {
+			dmPosMA += plusDM
+			dmNegMA += minusDM
+			continue
+		}
+		dmPosMA = dmPosMA*(1-alpha) + plusDM
+		dmNegMA = dmNegMA*(1-alpha) + minusDM
+		sum := dmPosMA + dmNegMA
+		if sum == 0 {
+			out[i] = 0
+		} else {
+			out[i] = 100.0 * math.Abs(dmPosMA-dmNegMA) / sum
+		}
+	}
+	return out
+}

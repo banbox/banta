@@ -6,7 +6,7 @@ import "math"
 // Donchian returns upper, middle and lower channels, including the current
 // bar in the rolling window. The output order is upper, middle, lower.
 func Donchian(high, low *Series, period int) (*Series, *Series, *Series) {
-	res := high.To("_donchian", period)
+	res := high.To("_donchian", pkey(ikey(low.ID), ikey(period)))
 	if !res.Cached() {
 		up, dn := math.NaN(), math.NaN()
 		if period > 0 && high.Len() >= period && !math.IsNaN(high.Get(0)) && !math.IsNaN(low.Get(0)) {
@@ -30,7 +30,7 @@ func Donchian(high, low *Series, period int) (*Series, *Series, *Series) {
 }
 
 func DonchianPBand(high, low, close *Series, period int) *Series {
-	r := close.To("_donchian_pband", period)
+	r := close.To("_donchian_pband", pkey(ikey(high.ID), ikey(low.ID), ikey(period)))
 	if !r.Cached() {
 		r.Append(last(tav.DonchianPBand(hist(high), hist(low), hist(close), period)))
 	}
@@ -38,11 +38,11 @@ func DonchianPBand(high, low, close *Series, period int) *Series {
 }
 
 func KeltnerChannel(high, low, close *Series, period int, multiplier float64) (*Series, *Series, *Series) {
-	k := pkey(ikey(period), fkey(multiplier))
+	k := pkey(ikey(high.ID), ikey(low.ID), ikey(period), fkey(multiplier))
 	u := close.To("_kc_u", k)
 	m := close.To("_kc_m", k)
 	l := close.To("_kc_l", k)
-	if u.Len() < close.Len() {
+	if !u.Cached() {
 		a, b, c := tav.KeltnerChannel(hist(high), hist(low), hist(close), period, multiplier)
 		u.Append(last(a))
 		m.Append(last(b))
@@ -52,7 +52,7 @@ func KeltnerChannel(high, low, close *Series, period int, multiplier float64) (*
 }
 
 func KeltnerWBand(high, low, close *Series, period int, mult float64) *Series {
-	r := close.To("_keltner_wband", pkey(ikey(period), fkey(mult)))
+	r := close.To("_keltner_wband", pkey(ikey(high.ID), ikey(low.ID), ikey(period), fkey(mult)))
 	if !r.Cached() {
 		r.Append(last(tav.KeltnerWBand(hist(high), hist(low), hist(close), period, mult)))
 	}
@@ -60,10 +60,10 @@ func KeltnerWBand(high, low, close *Series, period int, mult float64) *Series {
 }
 
 func PMAX(high, low, close *Series, period int, multiplier float64) (*Series, *Series) {
-	k := pkey(ikey(period), fkey(multiplier))
+	k := pkey(ikey(high.ID), ikey(low.ID), ikey(period), fkey(multiplier))
 	p := close.To("_pmax", k)
 	d := close.To("_pmax_dir", k)
-	if p.Len() < close.Len() {
+	if !p.Cached() {
 		a, b := tav.PMAX(hist(high), hist(low), hist(close), period, multiplier)
 		p.Append(last(a))
 		d.Append(last(b))

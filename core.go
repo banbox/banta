@@ -337,7 +337,7 @@ func (s *Series) RangeValid(start, stop int) ([]float64, []int) {
 }
 
 func (s *Series) Add(obj interface{}) *Series {
-	res, val := s.objVal("_add", obj)
+	res, val := s.objVal("_add", "_add_s", obj)
 	if res.Cached() {
 		return res
 	}
@@ -348,7 +348,7 @@ func (s *Series) Add(obj interface{}) *Series {
 }
 
 func (s *Series) Sub(obj interface{}) *Series {
-	res, val := s.objVal("_sub", obj)
+	res, val := s.objVal("_sub", "_sub_s", obj)
 	if res.Cached() {
 		return res
 	}
@@ -359,7 +359,7 @@ func (s *Series) Sub(obj interface{}) *Series {
 }
 
 func (s *Series) Mul(obj interface{}) *Series {
-	res, val := s.objVal("_mul", obj)
+	res, val := s.objVal("_mul", "_mul_s", obj)
 	if res.Cached() {
 		return res
 	}
@@ -370,7 +370,7 @@ func (s *Series) Mul(obj interface{}) *Series {
 }
 
 func (s *Series) Div(obj interface{}) *Series {
-	res, val := s.objVal("_div", obj)
+	res, val := s.objVal("_div", "_div_s", obj)
 	if res.Cached() {
 		return res
 	}
@@ -381,7 +381,7 @@ func (s *Series) Div(obj interface{}) *Series {
 }
 
 func (s *Series) Min(obj interface{}) *Series {
-	res, val := s.objVal("_min", obj)
+	res, val := s.objVal("_min", "_min_s", obj)
 	if res.Cached() {
 		return res
 	}
@@ -392,7 +392,7 @@ func (s *Series) Min(obj interface{}) *Series {
 }
 
 func (s *Series) Max(obj interface{}) *Series {
-	res, val := s.objVal("_max", obj)
+	res, val := s.objVal("_max", "_max_s", obj)
 	if res.Cached() {
 		return res
 	}
@@ -456,19 +456,24 @@ func (s *Series) Back(num int) *Series {
 	return res
 }
 
-func (s *Series) objVal(rel string, obj interface{}) (*Series, float64) {
+func (s *Series) objVal(rel, relSer string, obj interface{}) (*Series, float64) {
 	if ser, ok := obj.(*Series); ok {
-		par := s
-		if ser.ID < s.ID {
-			par = ser
-		}
-		return par.To(rel, ser.ID), ser.Get(0)
+		return s.To(relSer, ser.ID), ser.Get(0)
 	} else if intVal, ok := obj.(int); ok {
-		return s.To(rel, intVal), float64(intVal)
+		v := float64(intVal)
+		return s.To(rel, pkey(fkey(v))), v
 	} else if flt32Val, ok := obj.(float32); ok {
-		return s.To(rel, int(flt32Val*10)), float64(flt32Val)
+		v := float64(flt32Val)
+		if math.IsNaN(v) {
+			v = math.NaN()
+		}
+		return s.To(rel, pkey(fkey(v))), v
 	} else if fltVal, ok := obj.(float64); ok {
-		return s.To(rel, int(fltVal*10)), fltVal
+		v := fltVal
+		if math.IsNaN(v) {
+			v = math.NaN()
+		}
+		return s.To(rel, pkey(fkey(v))), v
 	} else {
 		fmt.Printf("invalid val for Series.objVal: %t", obj)
 		panic(ErrInvalidSeriesVal)
@@ -516,7 +521,9 @@ func (s *Series) CopyTo(e *BarEnv) *Series {
 	for id, v := range xlogs {
 		xlogs[id] = v.Clone()
 	}
-	res := e.newSeries(s.Data, cols, nil, s.DupMore, subs, xlogs)
+	res := e.newSeries(slices.Clip(s.Data), cols, nil, s.DupMore, subs, xlogs)
+	res.ID = s.ID
+	res.Time = s.Time
 	res.More = s.More
 	if s.DupMore != nil && s.More != nil {
 		res.More = s.DupMore(s.More)
@@ -546,17 +553,24 @@ func (s *Series) Cross(obj2 interface{}) int {
 	var key int
 	var v2 float64
 	if se2, ok := obj2.(*Series); ok {
-		key = -se2.ID
+		tag := uint64(0xfff8000000000000)
+		key = int(tag | uint64(uint32(se2.ID)))
 		v2 = se2.Get(0)
 	} else if intVal, ok := obj2.(int); ok {
-		key = intVal
 		v2 = float64(intVal)
+		key = pkey(fkey(v2))
 	} else if flt32Val, ok := obj2.(float32); ok {
-		key = int(flt32Val * 100)
 		v2 = float64(flt32Val)
+		if math.IsNaN(v2) {
+			v2 = math.NaN()
+		}
+		key = pkey(fkey(v2))
 	} else if fltVal, ok := obj2.(float64); ok {
-		key = int(fltVal * 100)
 		v2 = fltVal
+		if math.IsNaN(v2) {
+			v2 = math.NaN()
+		}
+		key = pkey(fkey(v2))
 	} else {
 		fmt.Printf("invalid val for Series.objVal: %t", obj2)
 		panic(ErrInvalidSeriesVal)

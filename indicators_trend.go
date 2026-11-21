@@ -77,7 +77,7 @@ Osc: AroonUp - AroonDn
 return [AroonUp, Osc, AroonDn]
 */
 func Aroon(high *Series, low *Series, period int) (*Series, *Series, *Series) {
-	res := high.To("_aroon", period)
+	res := high.To("_aroon", pkey(ikey(low.ID), ikey(period)))
 	if !res.Cached() {
 		if !res.Cached() {
 			fac := -100 / float64(period)
@@ -134,7 +134,7 @@ return [Plus DM, Minus DM]
 */
 func pluMinDMBy(high *Series, low *Series, close *Series, period, method int) (*Series, *Series) {
 	// 初始化相关的系列
-	res := close.To("_PluMinDM", period*10+method)
+	res := close.To("_PluMinDM", pkey(ikey(high.ID), ikey(low.ID), ikey(period*10+method)))
 	if res.Cached() {
 		return res, res.Cols[0]
 	}
@@ -195,7 +195,7 @@ func AroonOsc(high, low *Series, period int) *Series {
 	// Compute the oscillator directly from the streaming window.  Calling the
 	// legacy multi-column Aroon helper here makes its column cache one bar out
 	// of phase with the vector implementation.
-	res := high.To("_aroonosc", period)
+	res := high.To("_aroonosc", pkey(ikey(low.ID), ikey(period)))
 	if !res.Cached() {
 		if period <= 0 || high.Len() < period+1 {
 			res.Append(math.NaN())
@@ -231,7 +231,7 @@ func DMI(high, low, close *Series, period int, smoothing ...int) (*Series, *Seri
 
 // Parabolic SAR. AF starts at .02, increments by .02, capped at .20.
 func SAR(high, low *Series, step, max float64) *Series {
-	res := high.To("_sar", pkey(fkey(step), fkey(max)))
+	res := high.To("_sar", pkey(ikey(low.ID), fkey(step), fkey(max)))
 	if res.Cached() {
 		return res
 	}
@@ -410,7 +410,7 @@ func pluMinDIBy(high *Series, low *Series, close *Series, period, method int) (*
 UTBot UT Bot Alerts from TradingView
 */
 func UTBot(c, atr *Series, rate float64) *Series {
-	res := atr.To("_utBot", pkey(fkey(rate)))
+	res := atr.To("_utBot", pkey(ikey(c.ID), fkey(rate)))
 	if res.Cached() {
 		return res
 	}
@@ -464,9 +464,68 @@ func UTBot(c, atr *Series, rate float64) *Series {
 }
 
 func DX(high, low, close *Series, period int) *Series {
-	r := close.To("_dx", period)
+	r := close.To("_dx", pkey(ikey(high.ID), ikey(low.ID), ikey(period)))
 	if !r.Cached() {
 		r.Append(last(tav.DX(hist(high), hist(low), hist(close), period)))
 	}
 	return r
+}
+
+// WilderDX computes the canonical Wilder-smoothed Directional Movement Index
+// (TA-Lib DX): 100 * |+DI - -DI| / (+DI + -DI).
+func WilderDX(high, low, close *Series, period int) *Series {
+	res := close.To("_wilder_dx", pkey(ikey(high.ID), ikey(low.ID), ikey(period)))
+	if res.Cached() {
+		return res
+	}
+	if period < 1 {
+		res.Append(math.NaN())
+		return res
+	}
+	s, _ := res.More.(*wilderDXState)
+	if s == nil {
+		s = &wilderDXState{}
+		res.More = s
+		res.DupMore = func(more interface{}) interface{} {
+			cp := *more.(*wilderDXState)
+			return &cp
+		}
+	}
+	h, l, c := high.Get(0), low.Get(0), close.Get(0)
+	if math.IsNaN(h) || math.IsNaN(l) || math.IsNaN(c) {
+		res.Append(math.NaN())
+		return res
+	}
+	if !s.hasPrev {
+		s.prevH, s.prevL, s.prevC = h, l, c
+		s.hasPrev = true
+		res.Append(math.NaN())
+		return res
+	}
+	dmh := h - s.prevH
+	dml := s.prevL - l
+	plusDM, minusDM := 0.0, 0.0
+	if dmh > max(dml, 0) {
+		plusDM = dmh
+	} else if dml > max(dmh, 0) {
+		minusDM = dml
+	}
+	s.prevH, s.prevL, s.prevC = h, l, c
+	s.num++
+	if s.num <= period-1 {
+		s.dmPosMA += plusDM
+		s.dmNegMA += minusDM
+		res.Append(math.NaN())
+		return res
+	}
+	alpha := 1.0 / float64(period)
+	s.dmPosMA = s.dmPosMA*(1-alpha) + plusDM
+	s.dmNegMA = s.dmNegMA*(1-alpha) + minusDM
+	sum := s.dmPosMA + s.dmNegMA
+	if sum == 0 {
+		res.Append(0.0)
+	} else {
+		res.Append(100.0 * math.Abs(s.dmPosMA-s.dmNegMA) / sum)
+	}
+	return res
 }

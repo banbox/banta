@@ -170,7 +170,7 @@ sum(price*volume)/sum(volume)
 suggest period: 20
 */
 func VWMA(price *Series, vol *Series, period int) *Series {
-	res := price.To("_vwma", period)
+	res := price.To("_vwma", pkey(ikey(vol.ID), ikey(period)))
 	if res.Cached() {
 		return res
 	}
@@ -346,10 +346,12 @@ func TEMA(obj *Series, period int) *Series {
 func VWAP(first, second *Series, rest ...*Series) *Series {
 	close, volume := first, second
 	var high, low *Series
+	key := pkey(ikey(volume.ID), 0)
 	if len(rest) == 2 {
 		high, low, close, volume = first, second, rest[0], rest[1]
+		key = pkey(ikey(high.ID), ikey(low.ID), ikey(volume.ID), 1)
 	}
-	res := close.To("_vwap", 0)
+	res := close.To("_vwap", key)
 	if res.Cached() {
 		return res
 	}
@@ -387,6 +389,126 @@ func MAMA(obj *Series, fast, slow float64) (*Series, *Series) {
 		r.Append([]float64{last(a), last(b)})
 	}
 	return r, r.Cols[0]
+}
+
+// EhlersMAMA computes John Ehlers' MESA Adaptive Moving Average and Following
+// Adaptive Moving Average (mama, fama) using Hilbert Transform phase rate to
+// adapt alpha in [slowLimit, fastLimit].
+func EhlersMAMA(obj *Series, fastLimit, slowLimit float64) (*Series, *Series) {
+	k := pkey(fkey(fastLimit), fkey(slowLimit))
+	mama := obj.To("_ehlers_mama", k)
+	fama := obj.To("_ehlers_fama", k)
+	if mama.Cached() {
+		return mama, fama
+	}
+	s, _ := mama.More.(*ehlersMAMAState)
+	if s == nil {
+		s = &ehlersMAMAState{}
+		mama.More = s
+		mama.DupMore = func(more interface{}) interface{} {
+			cp := *more.(*ehlersMAMAState)
+			return &cp
+		}
+	}
+	inVal := obj.Get(0)
+	if math.IsNaN(inVal) || fastLimit <= 0 || slowLimit <= 0 || slowLimit > fastLimit || math.IsNaN(fastLimit) || math.IsNaN(slowLimit) {
+		mama.Append(math.NaN())
+		fama.Append(math.NaN())
+		return mama, fama
+	}
+	s.prices[3] = s.prices[2]
+	s.prices[2] = s.prices[1]
+	s.prices[1] = s.prices[0]
+	s.prices[0] = inVal
+	for idx := 6; idx > 0; idx-- {
+		s.smooth[idx] = s.smooth[idx-1]
+		s.detrender[idx] = s.detrender[idx-1]
+		s.q1[idx] = s.q1[idx-1]
+		s.i1[idx] = s.i1[idx-1]
+	}
+	s.validCount++
+	if s.validCount == 1 {
+		s.prices[1], s.prices[2], s.prices[3] = inVal, inVal, inVal
+		s.mama = inVal
+		s.fama = inVal
+	}
+	s.smooth[0] = (4*s.prices[0] + 3*s.prices[1] + 2*s.prices[2] + s.prices[3]) / 10.0
+	if s.validCount == 1 {
+		for idx := 1; idx < 7; idx++ {
+			s.smooth[idx] = s.smooth[0]
+		}
+	}
+
+	adj := 0.075*s.prevPeriod + 0.54
+	s.detrender[0] = (0.0962*s.smooth[0] + 0.5769*s.smooth[2] - 0.5769*s.smooth[4] - 0.0962*s.smooth[6]) * adj
+	s.q1[0] = (0.0962*s.detrender[0] + 0.5769*s.detrender[2] - 0.5769*s.detrender[4] - 0.0962*s.detrender[6]) * adj
+	s.i1[0] = s.detrender[3]
+
+	jI := (0.0962*s.i1[0] + 0.5769*s.i1[2] - 0.5769*s.i1[4] - 0.0962*s.i1[6]) * adj
+	jQ := (0.0962*s.q1[0] + 0.5769*s.q1[2] - 0.5769*s.q1[4] - 0.0962*s.q1[6]) * adj
+
+	i2 := 0.2*(s.i1[0]-jQ) + 0.8*s.prevI2
+	q2 := 0.2*(s.q1[0]+jI) + 0.8*s.prevQ2
+
+	re := 0.2*(i2*s.prevI2+q2*s.prevQ2) + 0.8*s.prevRe
+	im := 0.2*(i2*s.prevQ2-q2*s.prevI2) + 0.8*s.prevIm
+	s.prevI2 = i2
+	s.prevQ2 = q2
+	s.prevRe = re
+	s.prevIm = im
+
+	period := s.prevPeriod
+	if im != 0 && re != 0 {
+		period = 2 * math.Pi / math.Atan(im/re)
+	}
+	if s.prevPeriod > 0 {
+		if period > 1.5*s.prevPeriod {
+			period = 1.5 * s.prevPeriod
+		}
+		if period < 0.67*s.prevPeriod {
+			period = 0.67 * s.prevPeriod
+		}
+	}
+	if period < 6 {
+		period = 6
+	}
+	if period > 50 {
+		period = 50
+	}
+	period = 0.2*period + 0.8*s.prevPeriod
+	s.prevPeriod = period
+	s.smoothPeriod = 0.33*period + 0.67*s.smoothPeriod
+
+	phase := s.prevPhase
+	if s.i1[0] != 0 {
+		phase = math.Atan(s.q1[0]/s.i1[0]) * 180.0 / math.Pi
+	}
+	deltaPhase := s.prevPhase - phase
+	if deltaPhase < 1 {
+		deltaPhase = 1
+	}
+	s.prevPhase = phase
+
+	if s.validCount <= 6 {
+		s.mama = inVal
+		s.fama = inVal
+		mama.Append(math.NaN())
+		fama.Append(math.NaN())
+		return mama, fama
+	}
+
+	alpha := fastLimit / deltaPhase
+	if alpha < slowLimit {
+		alpha = slowLimit
+	}
+	if alpha > fastLimit {
+		alpha = fastLimit
+	}
+	s.mama = alpha*inVal + (1-alpha)*s.mama
+	s.fama = 0.5*alpha*s.mama + (1-0.5*alpha)*s.fama
+	mama.Append(s.mama)
+	fama.Append(s.fama)
+	return mama, fama
 }
 
 func SMA(obj *Series, period int) *Series {

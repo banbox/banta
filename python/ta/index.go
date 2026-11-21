@@ -278,7 +278,46 @@ func MAMA(obj *Series, fast, slow float64) [2]Series {
 	a, b := banta.MAMA(obj, fast, slow)
 	return [2]Series{*a, *b}
 }
+func EhlersMAMA(obj *Series, fastLimit, slowLimit float64) [2]Series {
+	a, b := banta.EhlersMAMA(obj, fastLimit, slowLimit)
+	return [2]Series{*a, *b}
+}
 func Fisher(high, low *Series, period int) Series { return *banta.Fisher(high, low, period) }
+func FisherTransform(high, low *Series, period int) [2]Series {
+	f, t := banta.FisherTransform(high, low, period)
+	return [2]Series{*f, *t}
+}
+func WilderDX(high, low, close *Series, period int) Series {
+	return *banta.WilderDX(high, low, close, period)
+}
+func StandardVPCI(close, volume *Series, shortPeriod, longPeriod int) Series {
+	return *banta.StandardVPCI(close, volume, shortPeriod, longPeriod)
+}
+func Supertrend(high, low, close *Series, period int, multiplier float64) Series {
+	return *banta.Supertrend(high, low, close, period, multiplier)
+}
+func SupertrendDir(high, low, close *Series, period int, multiplier float64) [2]Series {
+	line, dir := banta.SupertrendDir(high, low, close, period, multiplier)
+	return [2]Series{*line, *dir}
+}
+func WillRHL(high, low, close *Series, period int) Series {
+	return *banta.WillRHL(high, low, close, period)
+}
+func MFIHLCV(high, low, close, volume *Series, period int) Series {
+	return *banta.MFIHLCV(high, low, close, volume, period)
+}
+func CHOPHLC(high, low, close *Series, period int) Series {
+	return *banta.CHOPHLC(high, low, close, period)
+}
+func CMFHLCV(high, low, close, volume *Series, period int) Series {
+	return *banta.CMFHLCV(high, low, close, volume, period)
+}
+func ADLHLCV(high, low, close, volume *Series) Series {
+	return *banta.ADLHLCV(high, low, close, volume)
+}
+func EFICV(close, volume *Series, period int) Series {
+	return *banta.EFICV(close, volume, period)
+}
 func Correlation(a, b *Series, period int) Series { return *banta.Correlation(a, b, period) }
 
 func KAMA(obj *Series, period int) Series {

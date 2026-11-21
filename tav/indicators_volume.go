@@ -40,62 +40,85 @@ func ADOSC(high, low, close, volume []float64, fast, slow int) []float64 {
 func CMF(high, low, close, volume []float64, period int) []float64 {
 	n := len(close)
 	res := make([]float64, n)
-
-	// Not enough data to calculate
-	if n < period {
-		for i := range res {
-			res[i] = math.NaN()
-		}
+	for i := range res {
+		res[i] = math.NaN()
+	}
+	if period <= 0 || n < period || len(high) < n || len(low) < n || len(volume) < n {
 		return res
 	}
 
-	// Pass 1: Calculate Money Flow Volume for each bar
-	mfv := make([]float64, n)
-	for i := 0; i < n; i++ {
-		h, l, c := high[i], low[i], close[i]
-		hilo := h - l
-
-		if hilo > 0 {
-			// Money Flow Multiplier = [(Close - Low) - (High - Close)] / (High - Low)
-			multiplier := ((c - l) - (h - c)) / hilo
-			// Money Flow Volume = Money Flow Multiplier x Volume
-			mfv[i] = multiplier * volume[i]
-		} else {
-			mfv[i] = 0.0 // MFV is 0 if high equals low
-		}
-	}
-
+	mfBuf := make([]float64, 0, period)
+	volBuf := make([]float64, 0, period)
 	var mfvSum, volSum float64
 
-	// Pass 2: Use a sliding window to calculate CMF
-	okNum := 0
 	for i := 0; i < n; i++ {
-		mfvVal, vol := mfv[i], volume[i]
-		if math.IsNaN(mfvVal) || math.IsNaN(vol) || vol <= 0 {
-			res[i] = math.NaN()
-			mfv = moveToFront(mfv, i)
-			volume = moveToFront(volume, i)
+		h, l, c, vol := high[i], low[i], close[i], volume[i]
+		if math.IsNaN(h) || math.IsNaN(l) || math.IsNaN(c) || math.IsNaN(vol) || vol <= 0 {
 			continue
 		}
+		var multiplier float64
+		if h > l {
+			multiplier = ((c - l) - (h - c)) / (h - l)
+		}
+		mfvVal := multiplier * vol
+
 		mfvSum += mfvVal
 		volSum += vol
-		okNum += 1
-
-		// Subtract the value that fell out of the window
-		if okNum > period {
-			mfvSum -= mfv[i-period]
-			volSum -= volume[i-period]
-		}
-
-		if okNum >= period {
-			// CMF = Sum(Money Flow Volume) / Sum(Volume)
-			res[i] = mfvSum / volSum
+		if len(mfBuf) < period {
+			mfBuf = append(mfBuf, mfvVal)
+			volBuf = append(volBuf, vol)
+			if len(mfBuf) == period && volSum > 0 {
+				res[i] = mfvSum / volSum
+			}
 		} else {
-			// Fill initial values with NaN
-			res[i] = math.NaN()
+			mfvSum -= mfBuf[0]
+			volSum -= volBuf[0]
+			copy(mfBuf, mfBuf[1:])
+			copy(volBuf, volBuf[1:])
+			mfBuf[period-1] = mfvVal
+			volBuf[period-1] = vol
+			if volSum > 0 {
+				res[i] = mfvSum / volSum
+			}
 		}
 	}
 	return res
+}
+
+// CMFHLCV is an alias for CMF matching the stateful Series helper name.
+func CMFHLCV(high, low, close, volume []float64, period int) []float64 {
+	return CMF(high, low, close, volume, period)
+}
+
+// ADL computes the cumulative Accumulation/Distribution Line, skipping isolated NaNs.
+func ADL(high, low, close, volume []float64) []float64 {
+	n := len(close)
+	res := make([]float64, n)
+	for i := range res {
+		res[i] = math.NaN()
+	}
+	if n == 0 || len(high) < n || len(low) < n || len(volume) < n {
+		return res
+	}
+	var cum float64
+	for i := 0; i < n; i++ {
+		h, l, c, v := high[i], low[i], close[i], volume[i]
+		if math.IsNaN(h) || math.IsNaN(l) || math.IsNaN(c) || math.IsNaN(v) {
+			continue
+		}
+		var multiplier float64
+		if h > l {
+			multiplier = ((c - l) - (h - c)) / (h - l)
+		}
+		cum += multiplier * v
+		res[i] = cum
+	}
+	return res
+}
+
+// ADLHLCV is an alias for ADL matching the stateful Series helper name.
+func ADLHLCV(high, low, close, volume []float64) []float64 {
+	return ADL(high, low, close, volume)
 }
 
 // EFI is EMA(period) of volume multiplied by the close-to-close change.
@@ -104,6 +127,9 @@ func EFI(close, volume []float64, period int) []float64 {
 	force := make([]float64, len(close))
 	for i := range r {
 		r[i], force[i] = math.NaN(), math.NaN()
+	}
+	if len(volume) < len(close) {
+		return r
 	}
 	for i := 1; i < len(close); i++ {
 		if !math.IsNaN(close[i]) && !math.IsNaN(close[i-1]) && !math.IsNaN(volume[i]) {
@@ -114,6 +140,11 @@ func EFI(close, volume []float64, period int) []float64 {
 		return r
 	}
 	return EMA(force, period)
+}
+
+// EFICV is an alias for EFI matching the stateful Series helper name.
+func EFICV(close, volume []float64, period int) []float64 {
+	return EFI(close, volume, period)
 }
 
 // OBV computes On Balance Volume.
@@ -147,10 +178,79 @@ func VPCI(close, volume []float64, period int) []float64 {
 	return o
 }
 
+// StandardVPCI computes Buff Dormeier's Volume Price Confirmation Indicator:
+// VPC * VPR * VM over shortPeriod and longPeriod.
+func StandardVPCI(close, volume []float64, shortPeriod, longPeriod int) []float64 {
+	n := len(close)
+	out := make([]float64, n)
+	for i := range out {
+		out[i] = math.NaN()
+	}
+	if shortPeriod < 1 || longPeriod < 1 || n == 0 || len(volume) < n {
+		return out
+	}
+	maxP := max(shortPeriod, longPeriod)
+	closes := make([]float64, 0, maxP+1)
+	vols := make([]float64, 0, maxP+1)
+	var sumShortC, sumShortV, sumShortCV float64
+	var sumLongC, sumLongV, sumLongCV float64
+	shortF := float64(shortPeriod)
+	longF := float64(longPeriod)
+
+	for i := 0; i < n; i++ {
+		c, v := close[i], volume[i]
+		if math.IsNaN(c) || math.IsNaN(v) {
+			continue
+		}
+		if len(closes) >= shortPeriod {
+			idx := len(closes) - shortPeriod
+			oc, ov := closes[idx], vols[idx]
+			sumShortC -= oc
+			sumShortV -= ov
+			sumShortCV -= oc * ov
+		}
+		if len(closes) >= longPeriod {
+			idx := len(closes) - longPeriod
+			oc, ov := closes[idx], vols[idx]
+			sumLongC -= oc
+			sumLongV -= ov
+			sumLongCV -= oc * ov
+		}
+		closes = append(closes, c)
+		vols = append(vols, v)
+		if len(closes) > maxP {
+			closes = closes[1:]
+			vols = vols[1:]
+		}
+		cv := c * v
+		sumShortC += c
+		sumShortV += v
+		sumShortCV += cv
+		sumLongC += c
+		sumLongV += v
+		sumLongCV += cv
+
+		if len(closes) < maxP || sumShortV == 0 || sumLongV == 0 || sumShortC == 0 {
+			continue
+		}
+		vpc := (sumLongCV / sumLongV) - (sumLongC / longF)
+		vpr := (sumShortCV / sumShortV) / (sumShortC / shortF)
+		vm := (sumShortV / shortF) / (sumLongV / longF)
+		out[i] = vpc * vpr * vm
+	}
+	return out
+}
+
 // MFI 资金流量指数 - 并行计算版本
 func MFI(high, low, close, volume []float64, period int) []float64 {
 	n := len(close)
 	res := make([]float64, n)
+	if period <= 0 || n == 0 || len(high) < n || len(low) < n || len(volume) < n {
+		for i := range res {
+			res[i] = math.NaN()
+		}
+		return res
+	}
 
 	// 计算正负资金流量
 	posArr := make([]float64, 0, n)
@@ -202,4 +302,9 @@ func MFI(high, low, close, volume []float64, period int) []float64 {
 		}
 	}
 	return res
+}
+
+// MFIHLCV is an alias for MFI matching the stateful Series helper name.
+func MFIHLCV(high, low, close, volume []float64, period int) []float64 {
+	return MFI(high, low, close, volume, period)
 }

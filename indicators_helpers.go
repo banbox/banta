@@ -191,6 +191,63 @@ type wmaSta struct {
 	weiSum float64
 }
 
+type ehlersMAMAState struct {
+	prices       [4]float64
+	smooth       [7]float64
+	detrender    [7]float64
+	q1           [7]float64
+	i1           [7]float64
+	prevI2       float64
+	prevQ2       float64
+	prevRe       float64
+	prevIm       float64
+	prevPeriod   float64
+	smoothPeriod float64
+	prevPhase    float64
+	mama         float64
+	fama         float64
+	validCount   int
+}
+
+type fisherTransformState struct {
+	window   []float64
+	prevVal  float64
+	prevFish float64
+	prevOut  float64
+}
+
+type wilderDXState struct {
+	prevH   float64
+	prevL   float64
+	prevC   float64
+	dmPosMA float64
+	dmNegMA float64
+	num     int
+	hasPrev bool
+}
+
+type stdVPCIState struct {
+	closes     []float64
+	vols       []float64
+	sumShortC  float64
+	sumShortV  float64
+	sumShortCV float64
+	sumLongC   float64
+	sumLongV   float64
+	sumLongCV  float64
+}
+
+type supertrendState struct {
+	fu        float64
+	fl        float64
+	prevClose float64
+	up        bool
+}
+
+type adlState struct {
+	cum float64
+}
+
 var (
 	kdjTypes = map[string]int{
 		"rma": 1,

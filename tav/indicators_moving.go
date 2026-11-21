@@ -308,6 +308,10 @@ func VWMA(price []float64, volume []float64, period int) []float64 {
 
 	// 步骤 3: 遍历所有数据点
 	for i := 0; i < n; i++ {
+		if i >= len(volume) {
+			res[i] = math.NaN()
+			continue
+		}
 		// 如果数据点有效，则累加
 		cost := price[i] * volume[i]
 		if math.IsNaN(cost) {
@@ -396,6 +400,136 @@ func MAMA(data []float64, fast, slow float64) ([]float64, []float64) {
 	m := EMA(data, p)
 	f := EMA(m, p)
 	return m, f
+}
+
+// EhlersMAMA computes John Ehlers' MESA Adaptive Moving Average and Following
+// Adaptive Moving Average (mama, fama) using Hilbert Transform phase rate to
+// adapt alpha in [slowLimit, fastLimit].
+func EhlersMAMA(data []float64, fastLimit, slowLimit float64) ([]float64, []float64) {
+	n := len(data)
+	mamaOut := make([]float64, n)
+	famaOut := make([]float64, n)
+	for i := 0; i < n; i++ {
+		mamaOut[i] = math.NaN()
+		famaOut[i] = math.NaN()
+	}
+	if n == 0 || fastLimit <= 0 || slowLimit <= 0 || slowLimit > fastLimit || math.IsNaN(fastLimit) || math.IsNaN(slowLimit) {
+		return mamaOut, famaOut
+	}
+	var (
+		prices       [4]float64
+		smooth       [7]float64
+		detrender    [7]float64
+		q1           [7]float64
+		i1           [7]float64
+		prevI2       float64
+		prevQ2       float64
+		prevRe       float64
+		prevIm       float64
+		prevPeriod   float64
+		smoothPeriod float64
+		prevPhase    float64
+		mama         float64
+		fama         float64
+		validCount   int
+	)
+	for idx, inVal := range data {
+		if math.IsNaN(inVal) {
+			continue
+		}
+		prices[3] = prices[2]
+		prices[2] = prices[1]
+		prices[1] = prices[0]
+		prices[0] = inVal
+		for k := 6; k > 0; k-- {
+			smooth[k] = smooth[k-1]
+			detrender[k] = detrender[k-1]
+			q1[k] = q1[k-1]
+			i1[k] = i1[k-1]
+		}
+		validCount++
+		if validCount == 1 {
+			prices[1], prices[2], prices[3] = inVal, inVal, inVal
+			mama = inVal
+			fama = inVal
+		}
+		smooth[0] = (4*prices[0] + 3*prices[1] + 2*prices[2] + prices[3]) / 10.0
+		if validCount == 1 {
+			for k := 1; k < 7; k++ {
+				smooth[k] = smooth[0]
+			}
+		}
+
+		adj := 0.075*prevPeriod + 0.54
+		detrender[0] = (0.0962*smooth[0] + 0.5769*smooth[2] - 0.5769*smooth[4] - 0.0962*smooth[6]) * adj
+		q1[0] = (0.0962*detrender[0] + 0.5769*detrender[2] - 0.5769*detrender[4] - 0.0962*detrender[6]) * adj
+		i1[0] = detrender[3]
+
+		jI := (0.0962*i1[0] + 0.5769*i1[2] - 0.5769*i1[4] - 0.0962*i1[6]) * adj
+		jQ := (0.0962*q1[0] + 0.5769*q1[2] - 0.5769*q1[4] - 0.0962*q1[6]) * adj
+
+		i2 := 0.2*(i1[0]-jQ) + 0.8*prevI2
+		q2 := 0.2*(q1[0]+jI) + 0.8*prevQ2
+
+		re := 0.2*(i2*prevI2+q2*prevQ2) + 0.8*prevRe
+		im := 0.2*(i2*prevQ2-q2*prevI2) + 0.8*prevIm
+		prevI2 = i2
+		prevQ2 = q2
+		prevRe = re
+		prevIm = im
+
+		period := prevPeriod
+		if im != 0 && re != 0 {
+			period = 2 * math.Pi / math.Atan(im/re)
+		}
+		if prevPeriod > 0 {
+			if period > 1.5*prevPeriod {
+				period = 1.5 * prevPeriod
+			}
+			if period < 0.67*prevPeriod {
+				period = 0.67 * prevPeriod
+			}
+		}
+		if period < 6 {
+			period = 6
+		}
+		if period > 50 {
+			period = 50
+		}
+		period = 0.2*period + 0.8*prevPeriod
+		prevPeriod = period
+		smoothPeriod = 0.33*period + 0.67*smoothPeriod
+		_ = smoothPeriod
+
+		phase := prevPhase
+		if i1[0] != 0 {
+			phase = math.Atan(q1[0]/i1[0]) * 180.0 / math.Pi
+		}
+		deltaPhase := prevPhase - phase
+		if deltaPhase < 1 {
+			deltaPhase = 1
+		}
+		prevPhase = phase
+
+		if validCount <= 6 {
+			mama = inVal
+			fama = inVal
+			continue
+		}
+
+		alpha := fastLimit / deltaPhase
+		if alpha < slowLimit {
+			alpha = slowLimit
+		}
+		if alpha > fastLimit {
+			alpha = fastLimit
+		}
+		mama = alpha*inVal + (1-alpha)*mama
+		fama = 0.5*alpha*mama + (1-0.5*alpha)*fama
+		mamaOut[idx] = mama
+		famaOut[idx] = fama
+	}
+	return mamaOut, famaOut
 }
 
 func SWMA(data []float64) []float64 {

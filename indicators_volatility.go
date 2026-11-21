@@ -1,6 +1,5 @@
 package banta
 
-import "github.com/banbox/banta/tav"
 import "math"
 
 /*
@@ -91,16 +90,27 @@ higher values equal more choppiness, while lower values indicate directional tre
 值越高，波动性越大，而值越低，则表示有方向性趋势。
 */
 func CHOP(e *BarEnv, period int) *Series {
-	res := e.Close.To("_chop", period)
+	return CHOPHLC(e.High, e.Low, e.Close, period)
+}
+
+// CHOPHLC computes Choppiness Index directly from high, low, and close Series.
+func CHOPHLC(high, low, close *Series, period int) *Series {
+	res := close.To("_chop", pkey(ikey(high.ID), ikey(low.ID), ikey(period)))
 	if res.Cached() {
 		return res
 	}
-	if !res.Cached() {
-		atrSum := Sum(ATR(e.High, e.Low, e.Close, 1), period).Get(0)
-		hh := Highest(e.High, period).Get(0)
-		ll := Lowest(e.Low, period).Get(0)
-		val := 100 * math.Log10(atrSum/(hh-ll)) / math.Log10(float64(period))
-		res.Append(val)
+	if period <= 1 {
+		res.Append(math.NaN())
+		return res
+	}
+	atrSum := Sum(ATR(high, low, close, 1), period).Get(0)
+	hh := Highest(high, period).Get(0)
+	ll := Lowest(low, period).Get(0)
+	rng := hh - ll
+	if math.IsNaN(atrSum) || math.IsNaN(rng) || rng == 0 || atrSum/rng <= 0 {
+		res.Append(math.NaN())
+	} else {
+		res.Append(100 * math.Log10(atrSum/rng) / math.Log10(float64(period)))
 	}
 	return res
 }
@@ -143,7 +153,7 @@ func STDDEV(obj *Series, period int) *Series { return StdDev(obj, period) }
 // inside a Keltner Channel, and 0 otherwise. Both use the same period;
 // BB uses two standard deviations and KC uses 1.5 ATR.
 func Squeeze(high, low, close *Series, period int) *Series {
-	res := close.To("_squeeze", period)
+	res := close.To("_squeeze", pkey(ikey(high.ID), ikey(low.ID), ikey(period)))
 	if res.Cached() {
 		return res
 	}
@@ -183,7 +193,7 @@ func Squeeze(high, low, close *Series, period int) *Series {
 }
 
 func NATR(high, low, close *Series, period int) *Series {
-	res := close.To("_natr", period)
+	res := close.To("_natr", pkey(ikey(high.ID), ikey(low.ID), ikey(period)))
 	if !res.Cached() {
 		atr := ATR(high, low, close, period).Get(0)
 		c := close.Get(0)
@@ -197,17 +207,73 @@ func NATR(high, low, close *Series, period int) *Series {
 }
 
 func Supertrend(high, low, close *Series, period int, multiplier float64) *Series {
-	r := close.To("_supertrend", pkey(ikey(period), fkey(multiplier)))
-	if r.Cached() {
-		return r
+	line, _ := SupertrendDir(high, low, close, period, multiplier)
+	return line
+}
+
+// SupertrendDir returns the ATR-band trend line and direction (+1 bull, -1 bear, NaN during warmup).
+func SupertrendDir(high, low, close *Series, period int, multiplier float64) (*Series, *Series) {
+	k := pkey(ikey(high.ID), ikey(low.ID), ikey(period), fkey(multiplier))
+	line := close.To("_supertrend", k)
+	dir := close.To("_supertrend_dir", k)
+	if line.Cached() {
+		return line, dir
 	}
-	v := tav.Supertrend(hist(high), hist(low), hist(close), period, multiplier)
-	r.Append(last(v))
-	return r
+	if period < 1 {
+		line.Append(math.NaN())
+		dir.Append(math.NaN())
+		return line, dir
+	}
+	s, _ := line.More.(*supertrendState)
+	if s == nil {
+		s = &supertrendState{fu: math.NaN(), fl: math.NaN(), prevClose: math.NaN(), up: true}
+		line.More = s
+		line.DupMore = func(more interface{}) interface{} {
+			cp := *more.(*supertrendState)
+			return &cp
+		}
+	}
+	a := ATR(high, low, close, period).Get(0)
+	h, l, c := high.Get(0), low.Get(0), close.Get(0)
+	if math.IsNaN(a) || math.IsNaN(h) || math.IsNaN(l) || math.IsNaN(c) {
+		if !math.IsNaN(c) {
+			s.prevClose = c
+		}
+		line.Append(math.NaN())
+		dir.Append(math.NaN())
+		return line, dir
+	}
+	mid := (h + l) / 2
+	bu, bl := mid+multiplier*a, mid-multiplier*a
+	if math.IsNaN(s.fu) {
+		s.fu, s.fl = bu, bl
+		s.up = c >= mid
+	} else {
+		if bu < s.fu || s.prevClose > s.fu {
+			s.fu = bu
+		}
+		if bl > s.fl || s.prevClose < s.fl {
+			s.fl = bl
+		}
+		if s.up && c < s.fl {
+			s.up = false
+		} else if !s.up && c > s.fu {
+			s.up = true
+		}
+	}
+	s.prevClose = c
+	if s.up {
+		line.Append(s.fl)
+		dir.Append(1.0)
+	} else {
+		line.Append(s.fu)
+		dir.Append(-1.0)
+	}
+	return line, dir
 }
 
 func TR(high *Series, low *Series, close *Series) *Series {
-	res := high.To("_tr", 0)
+	res := high.To("_tr", pkey(ikey(low.ID), ikey(close.ID)))
 	if res.Cached() {
 		return res
 	}

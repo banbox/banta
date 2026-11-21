@@ -17,7 +17,7 @@ func AvgPrice(e *BarEnv) *Series {
 
 // HLC3 typical price=(h+l+c)/3
 func HLC3(h, l, c *Series) *Series {
-	res := c.To("_hlc3", 0)
+	res := c.To("_hlc3", pkey(ikey(h.ID), ikey(l.ID)))
 	if res.Cached() {
 		return res
 	}
@@ -35,7 +35,7 @@ func Abs(a *Series) *Series { return a.Abs() }
 func Change(a *Series) *Series { return a.Sub(a.Back(1)) }
 
 func HL2(h, l *Series) *Series {
-	res := l.To("_hl", 0)
+	res := l.To("_hl", h.ID)
 	if res.Cached() {
 		return res
 	}
