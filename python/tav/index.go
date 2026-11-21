@@ -706,3 +706,34 @@ func RollingKMeans3(src []float64, period, maxIter int) [4][]float64 {
 	cls, low, mid, high := banta_tav.RollingKMeans3(src, period, maxIter)
 	return [4][]float64{cls, low, mid, high}
 }
+
+type SyntheticBarSlice = banta_tav.SyntheticBarSlice
+
+func RenkoFixed(open, high, low, close, volume []float64, brickSize float64, useWicks bool) SyntheticBarSlice {
+	return banta_tav.RenkoFixed(open, high, low, close, volume, brickSize, useWicks)
+}
+
+func RenkoPct(open, high, low, close, volume []float64, pct float64, useWicks bool) SyntheticBarSlice {
+	return banta_tav.RenkoPct(open, high, low, close, volume, pct, useWicks)
+}
+
+func RenkoATR(open, high, low, close, volume []float64, atrPeriod int, atrMult float64, useWicks bool) SyntheticBarSlice {
+	return banta_tav.RenkoATR(open, high, low, close, volume, atrPeriod, atrMult, useWicks)
+}
+
+func RangeBars(open, high, low, close, volume []float64, rangeSize float64) SyntheticBarSlice {
+	return banta_tav.RangeBars(open, high, low, close, volume, rangeSize)
+}
+
+func RangeBarsPct(open, high, low, close, volume []float64, pct float64) SyntheticBarSlice {
+	return banta_tav.RangeBarsPct(open, high, low, close, volume, pct)
+}
+
+func VolumeBars(open, high, low, close, volume []float64, volumeThreshold float64) SyntheticBarSlice {
+	return banta_tav.VolumeBars(open, high, low, close, volume, volumeThreshold)
+}
+
+func DollarBars(open, high, low, close, volume, quote []float64, quoteThreshold float64) SyntheticBarSlice {
+	return banta_tav.DollarBars(open, high, low, close, volume, quote, quoteThreshold)
+}
+

@@ -663,3 +663,37 @@ func RollingKMeans3(src *Series, period, maxIter int) [4]Series {
 	cls, low, mid, high := banta.RollingKMeans3(src, period, maxIter)
 	return [4]Series{*cls, *low, *mid, *high}
 }
+
+type RenkoBuilder = banta.RenkoBuilder
+type RangeBarBuilder = banta.RangeBarBuilder
+type VolumeBarBuilder = banta.VolumeBarBuilder
+type DollarBarBuilder = banta.DollarBarBuilder
+
+func NewRenkoFixed(brickSize float64) *RenkoBuilder {
+	return banta.NewRenkoFixed(brickSize)
+}
+
+func NewRenkoPct(pct float64) *RenkoBuilder {
+	return banta.NewRenkoPct(pct)
+}
+
+func NewRenkoATR(atrPeriod int, atrMult float64) *RenkoBuilder {
+	return banta.NewRenkoATR(atrPeriod, atrMult)
+}
+
+func NewRangeBarBuilder(rangeSize float64) *RangeBarBuilder {
+	return banta.NewRangeBarBuilder(rangeSize)
+}
+
+func NewRangeBarPct(pct float64) *RangeBarBuilder {
+	return banta.NewRangeBarPct(pct)
+}
+
+func NewVolumeBarBuilder(volumeThreshold float64) *VolumeBarBuilder {
+	return banta.NewVolumeBarBuilder(volumeThreshold)
+}
+
+func NewDollarBarBuilder(quoteThreshold float64) *DollarBarBuilder {
+	return banta.NewDollarBarBuilder(quoteThreshold)
+}
+
