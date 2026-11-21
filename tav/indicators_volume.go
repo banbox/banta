@@ -308,3 +308,204 @@ func MFI(high, low, close, volume []float64, period int) []float64 {
 func MFIHLCV(high, low, close, volume []float64, period int) []float64 {
 	return MFI(high, low, close, volume, period)
 }
+
+const sessionDayMS int64 = 86_400_000
+
+func sessionBucketUTC(ms int64, anchorMinutesUTC int) int64 {
+	diff := ms - int64(anchorMinutesUTC)*60_000
+	if diff >= 0 {
+		return diff / sessionDayMS
+	}
+	return (diff - sessionDayMS + 1) / sessionDayMS
+}
+
+// VolumeDelta computes single-bar net taker buy volume: 2*buyVolume - volume.
+// Outputs NaN where either input is NaN.
+func VolumeDelta(volume, buyVolume []float64) []float64 {
+	n := len(volume)
+	res := make([]float64, n)
+	for i := range res {
+		res[i] = math.NaN()
+	}
+	if n == 0 || len(buyVolume) < n {
+		return res
+	}
+	for i := 0; i < n; i++ {
+		v, bv := volume[i], buyVolume[i]
+		if math.IsNaN(v) || math.IsNaN(bv) {
+			continue
+		}
+		res[i] = 2*bv - v
+	}
+	return res
+}
+
+// CVD computes Cumulative Volume Delta from the first valid observation,
+// skipping isolated NaN bars without poisoning subsequent cumulative values.
+func CVD(volume, buyVolume []float64) []float64 {
+	n := len(volume)
+	res := make([]float64, n)
+	for i := range res {
+		res[i] = math.NaN()
+	}
+	if n == 0 || len(buyVolume) < n {
+		return res
+	}
+	var cum float64
+	for i := 0; i < n; i++ {
+		v, bv := volume[i], buyVolume[i]
+		if math.IsNaN(v) || math.IsNaN(bv) {
+			continue
+		}
+		cum += 2*bv - v
+		res[i] = cum
+	}
+	return res
+}
+
+// RollingCVD computes the rolling sum of VolumeDelta (2*buyVolume - volume)
+// over the past period valid observations.
+func RollingCVD(volume, buyVolume []float64, period int) []float64 {
+	n := len(volume)
+	res := make([]float64, n)
+	for i := range res {
+		res[i] = math.NaN()
+	}
+	if period <= 0 || n == 0 || len(buyVolume) < n {
+		return res
+	}
+	deltas := make([]float64, 0, period+1)
+	var sum float64
+	for i := 0; i < n; i++ {
+		v, bv := volume[i], buyVolume[i]
+		if math.IsNaN(v) || math.IsNaN(bv) {
+			continue
+		}
+		delta := 2*bv - v
+		sum += delta
+		deltas = append(deltas, delta)
+		if len(deltas) > period {
+			sum -= deltas[0]
+			deltas = deltas[1:]
+		}
+		if len(deltas) >= period {
+			res[i] = sum
+		}
+	}
+	return res
+}
+
+// SessionCVD computes intraday/session Cumulative Volume Delta anchored to a
+// daily UTC minute offset (e.g. 0 for 00:00 UTC, 480 for 08:00 UTC, 810 for
+// 13:30 UTC), resetting whenever floor((times[i] - anchorMinutesUTC*60000) / 86400000) changes.
+func SessionCVD(times []int64, volume, buyVolume []float64, anchorMinutesUTC int) []float64 {
+	n := len(volume)
+	res := make([]float64, n)
+	for i := range res {
+		res[i] = math.NaN()
+	}
+	if n == 0 || len(times) < n || len(buyVolume) < n {
+		return res
+	}
+	var (
+		cum        float64
+		curBucket  int64
+		hasSession bool
+	)
+	for i := 0; i < n; i++ {
+		b := sessionBucketUTC(times[i], anchorMinutesUTC)
+		if !hasSession || b != curBucket {
+			curBucket = b
+			hasSession = true
+			cum = 0
+		}
+		v, bv := volume[i], buyVolume[i]
+		if math.IsNaN(v) || math.IsNaN(bv) {
+			continue
+		}
+		cum += 2*bv - v
+		res[i] = cum
+	}
+	return res
+}
+
+// TakerBuyRatio computes the taker buy volume ratio in [0, 1].
+// When period <= 1, it returns buyVolume[i] / volume[i] (or NaN when volume[i] <= 0).
+// When period > 1, it returns sum(buyVolume) / sum(volume) over the past period
+// valid observations (or NaN during warmup or when window sum(volume) <= 0).
+func TakerBuyRatio(volume, buyVolume []float64, period int) []float64 {
+	return rollingRatioVec(buyVolume, volume, len(volume), period)
+}
+
+// AvgTradeQuote computes average quote notional per trade:
+// quote[i] / tradeNum[i] when period <= 1, or sum(quote) / sum(tradeNum) over
+// the past period valid observations when period > 1 (outputs NaN when tradeNum <= 0).
+func AvgTradeQuote(quote, tradeNum []float64, period int) []float64 {
+	return rollingRatioVec(quote, tradeNum, len(quote), period)
+}
+
+// AvgTradeSize computes average volume (or notional) per trade:
+// volume[i] / tradeNum[i] when period <= 1, or sum(volume) / sum(tradeNum) over
+// the past period valid observations when period > 1 (outputs NaN when tradeNum <= 0).
+func AvgTradeSize(volume, tradeNum []float64, period int) []float64 {
+	return rollingRatioVec(volume, tradeNum, len(volume), period)
+}
+
+func rollingRatioVec(nums, dens []float64, n, period int) []float64 {
+	res := make([]float64, n)
+	for i := range res {
+		res[i] = math.NaN()
+	}
+	if n == 0 || len(nums) < n || len(dens) < n {
+		return res
+	}
+	if period <= 1 {
+		for i := 0; i < n; i++ {
+			num, den := nums[i], dens[i]
+			if math.IsNaN(num) || math.IsNaN(den) || num < 0 || den <= 0 {
+				continue
+			}
+			res[i] = num / den
+		}
+		return res
+	}
+	numBuf := make([]float64, 0, period+1)
+	denBuf := make([]float64, 0, period+1)
+	var sumNum, sumDen float64
+	var posDenCount int
+	for i := 0; i < n; i++ {
+		num, den := nums[i], dens[i]
+		if math.IsNaN(num) || math.IsNaN(den) || num < 0 || den < 0 {
+			continue
+		}
+		if len(denBuf) >= period {
+			oldNum := numBuf[0]
+			oldDen := denBuf[0]
+			sumNum -= oldNum
+			sumDen -= oldDen
+			if oldDen > 0 {
+				posDenCount--
+			}
+			numBuf = numBuf[1:]
+			denBuf = denBuf[1:]
+		}
+		numBuf = append(numBuf, num)
+		denBuf = append(denBuf, den)
+		sumNum += num
+		sumDen += den
+		if den > 0 {
+			posDenCount++
+		}
+		if posDenCount == 0 {
+			sumDen = 0
+			sumNum = 0
+			for _, v := range numBuf {
+				sumNum += v
+			}
+		}
+		if len(denBuf) >= period && posDenCount > 0 && sumDen > 0 {
+			res[i] = sumNum / sumDen
+		}
+	}
+	return res
+}

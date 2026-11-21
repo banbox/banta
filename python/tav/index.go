@@ -465,3 +465,27 @@ func EFICV(close, volume []float64, period int) []float64 {
 	return banta_tav.EFICV(close, volume, period)
 }
 func Correlation(a, b []float64, period int) []float64 { return banta_tav.Correlation(a, b, period) }
+
+func VolumeDelta(volume, buyVolume []float64) []float64 {
+	return banta_tav.VolumeDelta(volume, buyVolume)
+}
+
+func CVD(volume, buyVolume []float64) []float64 {
+	return banta_tav.CVD(volume, buyVolume)
+}
+
+func RollingCVD(volume, buyVolume []float64, period int) []float64 {
+	return banta_tav.RollingCVD(volume, buyVolume, period)
+}
+
+func TakerBuyRatio(volume, buyVolume []float64, period int) []float64 {
+	return banta_tav.TakerBuyRatio(volume, buyVolume, period)
+}
+
+func AvgTradeQuote(quote, tradeNum []float64, period int) []float64 {
+	return banta_tav.AvgTradeQuote(quote, tradeNum, period)
+}
+
+func AvgTradeSize(volume, tradeNum []float64, period int) []float64 {
+	return banta_tav.AvgTradeSize(volume, tradeNum, period)
+}

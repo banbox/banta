@@ -394,3 +394,252 @@ func MFIHLCV(high, low, close, volume *Series, period int) *Series {
 	res.Append(resVal)
 	return res
 }
+
+// VolumeDelta computes single-bar net taker buy volume: 2*buyVolume - volume
+// (equivalent to buyVol - sellVol). Outputs NaN if either input is NaN.
+func VolumeDelta(volume, buyVolume *Series) *Series {
+	res := volume.To("_vol_delta", pkey(ikey(buyVolume.ID)))
+	if res.Cached() {
+		return res
+	}
+	v, bv := volume.Get(0), buyVolume.Get(0)
+	if math.IsNaN(v) || math.IsNaN(bv) {
+		res.Append(math.NaN())
+		return res
+	}
+	res.Append(2*bv - v)
+	return res
+}
+
+// EnvVolumeDelta computes VolumeDelta from e.Volume and e.BuyVolume.
+func EnvVolumeDelta(e *BarEnv) *Series {
+	return VolumeDelta(e.Volume, e.BuyVolume)
+}
+
+// CVD computes Cumulative Volume Delta by accumulating 2*buyVolume - volume
+// from the first valid observation. Isolated NaN bars output NaN and are
+// skipped without poisoning subsequent cumulative values.
+func CVD(volume, buyVolume *Series) *Series {
+	res := volume.To("_cvd", pkey(ikey(buyVolume.ID)))
+	if res.Cached() {
+		return res
+	}
+	sta, _ := res.More.(*cvdState)
+	if sta == nil {
+		sta = &cvdState{}
+		res.More = sta
+		res.DupMore = func(more interface{}) interface{} {
+			m := *more.(*cvdState)
+			return &m
+		}
+	}
+	v, bv := volume.Get(0), buyVolume.Get(0)
+	if math.IsNaN(v) || math.IsNaN(bv) {
+		res.Append(math.NaN())
+		return res
+	}
+	sta.cum += 2*bv - v
+	res.Append(sta.cum)
+	return res
+}
+
+// EnvCVD computes CVD from e.Volume and e.BuyVolume.
+func EnvCVD(e *BarEnv) *Series {
+	return CVD(e.Volume, e.BuyVolume)
+}
+
+// RollingCVD computes the rolling sum of VolumeDelta (2*buyVolume - volume)
+// over the past period valid observations. Outputs NaN when period <= 0, on
+// NaN inputs, or before period valid observations have been seen.
+func RollingCVD(volume, buyVolume *Series, period int) *Series {
+	res := volume.To("_rolling_cvd", pkey(ikey(buyVolume.ID), ikey(period)))
+	if res.Cached() {
+		return res
+	}
+	if period <= 0 {
+		res.Append(math.NaN())
+		return res
+	}
+	sta, _ := res.More.(*rollingCVDState)
+	if sta == nil {
+		sta = &rollingCVDState{}
+		res.More = sta
+		res.DupMore = func(more interface{}) interface{} {
+			m := more.(*rollingCVDState)
+			return &rollingCVDState{
+				deltas: append([]float64(nil), m.deltas...),
+				sum:    m.sum,
+			}
+		}
+	}
+	v, bv := volume.Get(0), buyVolume.Get(0)
+	if math.IsNaN(v) || math.IsNaN(bv) {
+		res.Append(math.NaN())
+		return res
+	}
+	delta := 2*bv - v
+	sta.sum += delta
+	sta.deltas = append(sta.deltas, delta)
+	if len(sta.deltas) > period {
+		sta.sum -= sta.deltas[0]
+		sta.deltas = sta.deltas[1:]
+	}
+	if len(sta.deltas) < period {
+		res.Append(math.NaN())
+		return res
+	}
+	res.Append(sta.sum)
+	return res
+}
+
+// EnvRollingCVD computes RollingCVD from e.Volume and e.BuyVolume.
+func EnvRollingCVD(e *BarEnv, period int) *Series {
+	return RollingCVD(e.Volume, e.BuyVolume, period)
+}
+
+// SessionCVD computes intraday/session Cumulative Volume Delta anchored to a
+// daily UTC minute offset (e.g. 0 for 00:00 UTC, 480 for 08:00 UTC, 810 for
+// 13:30 UTC). The accumulator resets to 0 whenever e.TimeStart enters a new
+// daily bucket floor((ms - anchorMinutesUTC*60000) / 86400000).
+func SessionCVD(e *BarEnv, anchorMinutesUTC int) *Series {
+	res := e.Volume.To("_session_cvd", pkey(ikey(e.BuyVolume.ID), ikey(anchorMinutesUTC)))
+	if res.Cached() {
+		return res
+	}
+	sta, _ := res.More.(*sessionCVDState)
+	if sta == nil {
+		sta = &sessionCVDState{}
+		res.More = sta
+		res.DupMore = func(more interface{}) interface{} {
+			m := *more.(*sessionCVDState)
+			return &m
+		}
+	}
+	bucket := sessionBucketUTC(e.TimeStart, anchorMinutesUTC)
+	if !sta.hasSession || bucket != sta.bucket {
+		sta.bucket = bucket
+		sta.hasSession = true
+		sta.cum = 0
+	}
+	v, bv := e.Volume.Get(0), e.BuyVolume.Get(0)
+	if math.IsNaN(v) || math.IsNaN(bv) {
+		res.Append(math.NaN())
+		return res
+	}
+	sta.cum += 2*bv - v
+	res.Append(sta.cum)
+	return res
+}
+
+// TakerBuyRatio computes the taker buy volume ratio in [0, 1].
+// When period <= 1, it returns buyVolume / volume for the current bar (or NaN
+// when volume <= 0 or either input is NaN/negative).
+// When period > 1, it returns sum(buyVolume) / sum(volume) over the past
+// period valid observations (or NaN during warmup or when window sum(volume) <= 0).
+func TakerBuyRatio(volume, buyVolume *Series, period int) *Series {
+	res := volume.To("_taker_buy_ratio", pkey(ikey(buyVolume.ID), ikey(period)))
+	if res.Cached() {
+		return res
+	}
+	return appendRollingRatio(res, buyVolume.Get(0), volume.Get(0), period)
+}
+
+// EnvTakerBuyRatio computes TakerBuyRatio from e.Volume and e.BuyVolume.
+func EnvTakerBuyRatio(e *BarEnv, period int) *Series {
+	return TakerBuyRatio(e.Volume, e.BuyVolume, period)
+}
+
+// AvgTradeQuote computes average quote notional per trade.
+// When period <= 1, it returns quote / tradeNum for the current bar (or NaN
+// when tradeNum <= 0 or either input is NaN/negative).
+// When period > 1, it returns sum(quote) / sum(tradeNum) over the past period
+// valid observations (or NaN during warmup or when window sum(tradeNum) <= 0).
+func AvgTradeQuote(quote, tradeNum *Series, period int) *Series {
+	res := quote.To("_avg_trade_quote", pkey(ikey(tradeNum.ID), ikey(period)))
+	if res.Cached() {
+		return res
+	}
+	return appendRollingRatio(res, quote.Get(0), tradeNum.Get(0), period)
+}
+
+// EnvAvgTradeQuote computes AvgTradeQuote from e.Quote and e.TradeNum.
+func EnvAvgTradeQuote(e *BarEnv, period int) *Series {
+	return AvgTradeQuote(e.Quote, e.TradeNum, period)
+}
+
+// AvgTradeSize computes average volume (or notional) per trade:
+// volume / tradeNum for period <= 1, or sum(volume) / sum(tradeNum) over the
+// past period valid observations for period > 1 (outputs NaN when tradeNum <= 0).
+func AvgTradeSize(volume, tradeNum *Series, period int) *Series {
+	res := volume.To("_avg_trade_size", pkey(ikey(tradeNum.ID), ikey(period)))
+	if res.Cached() {
+		return res
+	}
+	return appendRollingRatio(res, volume.Get(0), tradeNum.Get(0), period)
+}
+
+// EnvAvgTradeSize computes AvgTradeSize from e.Volume and e.TradeNum.
+func EnvAvgTradeSize(e *BarEnv, period int) *Series {
+	return AvgTradeSize(e.Volume, e.TradeNum, period)
+}
+
+func appendRollingRatio(res *Series, num, den float64, period int) *Series {
+	if period <= 1 {
+		if math.IsNaN(num) || math.IsNaN(den) || num < 0 || den <= 0 {
+			res.Append(math.NaN())
+		} else {
+			res.Append(num / den)
+		}
+		return res
+	}
+	sta, _ := res.More.(*rollingRatioState)
+	if sta == nil {
+		sta = &rollingRatioState{}
+		res.More = sta
+		res.DupMore = func(more interface{}) interface{} {
+			m := more.(*rollingRatioState)
+			return &rollingRatioState{
+				nums:        append([]float64(nil), m.nums...),
+				dens:        append([]float64(nil), m.dens...),
+				sumNum:      m.sumNum,
+				sumDen:      m.sumDen,
+				posDenCount: m.posDenCount,
+			}
+		}
+	}
+	if math.IsNaN(num) || math.IsNaN(den) || num < 0 || den < 0 {
+		res.Append(math.NaN())
+		return res
+	}
+	if len(sta.dens) >= period {
+		oldNum := sta.nums[0]
+		oldDen := sta.dens[0]
+		sta.sumNum -= oldNum
+		sta.sumDen -= oldDen
+		if oldDen > 0 {
+			sta.posDenCount--
+		}
+		sta.nums = sta.nums[1:]
+		sta.dens = sta.dens[1:]
+	}
+	sta.nums = append(sta.nums, num)
+	sta.dens = append(sta.dens, den)
+	sta.sumNum += num
+	sta.sumDen += den
+	if den > 0 {
+		sta.posDenCount++
+	}
+	if sta.posDenCount == 0 {
+		sta.sumDen = 0
+		sta.sumNum = 0
+		for _, v := range sta.nums {
+			sta.sumNum += v
+		}
+	}
+	if len(sta.dens) < period || sta.posDenCount == 0 || sta.sumDen <= 0 {
+		res.Append(math.NaN())
+		return res
+	}
+	res.Append(sta.sumNum / sta.sumDen)
+	return res
+}

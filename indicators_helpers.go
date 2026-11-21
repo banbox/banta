@@ -248,6 +248,39 @@ type adlState struct {
 	cum float64
 }
 
+type cvdState struct {
+	cum float64
+}
+
+type rollingCVDState struct {
+	deltas []float64
+	sum    float64
+}
+
+type sessionCVDState struct {
+	cum        float64
+	bucket     int64
+	hasSession bool
+}
+
+type rollingRatioState struct {
+	nums        []float64
+	dens        []float64
+	sumNum      float64
+	sumDen      float64
+	posDenCount int
+}
+
+const sessionDayMS int64 = 86_400_000
+
+func sessionBucketUTC(ms int64, anchorMinutesUTC int) int64 {
+	diff := ms - int64(anchorMinutesUTC)*60_000
+	if diff >= 0 {
+		return diff / sessionDayMS
+	}
+	return (diff - sessionDayMS + 1) / sessionDayMS
+}
+
 var (
 	kdjTypes = map[string]int{
 		"rma": 1,

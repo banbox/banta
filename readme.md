@@ -63,6 +63,8 @@
 | WilderDX    |  --  |      ✔       |        ✔         |     ✔     |      ✔      |
 | StandardVPCI|  --  |      --      |        --        |     ✔     |      ✔      |
 | SupertrendDir | -- |      --      |        --        |     ✔     |      ✔      |
+| VolumeDelta / CVD / RollingCVD / SessionCVD | -- | -- | -- | -- |     ✔      |
+| TakerBuyRatio / AvgTradeQuote / AvgTradeSize | -- | -- | -- | -- |    --     |
 
 ```text
 --  This platform does not have the indicator
@@ -74,6 +76,7 @@ Ti Inconsistent with this platform's results
 ### Additional Standard & Series-Level Helpers
 * **Standard Variants (preserving legacy signatures):** `EhlersMAMA(src, fastLimit, slowLimit)` returns `(mama, fama)` using Hilbert phase-rate adaptation; `FisherTransform(high, low, period)` returns `(fisher, trigger)` with `0.33/0.67` smoothing and `±0.999` clamping; `WilderDX(high, low, close, period)` computes Wilder-smoothed `DX`; `StandardVPCI(close, volume, shortPeriod, longPeriod)` computes `VPC × VPR × VM`; `SupertrendDir(high, low, close, period, multiplier)` returns `(line, dir)` with `+1` bull / `-1` bear direction.
 * **Direct `*Series` Helpers:** `WillRHL`, `MFIHLCV`, `CHOPHLC`, `CMFHLCV`, `ADLHLCV`, and `EFICV` accept `*Series` inputs directly without requiring a full `*BarEnv`.
+* **Native Orderflow Indicators:** Built on candle-native `Volume`, `BuyVolume`, `Quote`, and `TradeNum` in both stateful (`banta`) and vector (`tav`) modes: `VolumeDelta(volume, buyVolume)` / `EnvVolumeDelta(e)` (`2*buyVolume - volume`), `CVD(volume, buyVolume)` / `EnvCVD(e)` (cumulative delta skipping isolated `NaN`s), `RollingCVD(volume, buyVolume, period)` / `EnvRollingCVD(e, period)` (rolling window net delta), `SessionCVD(e, anchorMinutesUTC)` / `tav.SessionCVD(times, volume, buyVolume, anchorMinutesUTC)` (session CVD resetting at fixed daily UTC minute anchors), `TakerBuyRatio(volume, buyVolume, period)` / `EnvTakerBuyRatio(e, period)` (taker buy ratio in `[0, 1]`, `NaN` when volume `<= 0`), and `AvgTradeQuote(quote, tradeNum, period)` / `EnvAvgTradeQuote(e, period)` plus `AvgTradeSize(volume, tradeNum, period)` / `EnvAvgTradeSize(e, period)` (average quote/volume per trade, `NaN` when `tradeNum <= 0`).
 
 ## How to Use (State-Caching Mode)
 ```go

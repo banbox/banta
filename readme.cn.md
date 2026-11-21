@@ -62,6 +62,8 @@
 | WilderDX    |  --  |      ✔       |        ✔         |     ✔     |      ✔      |
 | StandardVPCI|  --  |      --      |        --        |     ✔     |      ✔      |
 | SupertrendDir | -- |      --      |        --        |     ✔     |      ✔      |
+| VolumeDelta / CVD / RollingCVD / SessionCVD | -- | -- | -- | -- |     ✔      |
+| TakerBuyRatio / AvgTradeQuote / AvgTradeSize | -- | -- | -- | -- |    --     |
 ```text
 -- 此平台没有该指标
 ✔  和此平台计算结果一致
@@ -72,6 +74,7 @@ Ti  和此平台计算结果不一致
 ### 标准变体与直接序列（`*Series`）便捷函数
 * **标准指标实现（保留旧同名函数兼容历史策略）：** `EhlersMAMA(src, fastLimit, slowLimit)` 基于 Hilbert 相位变化率自适应计算 `(mama, fama)`；`FisherTransform(high, low, period)` 含 `0.33/0.67` 递推平滑、`±0.999` 截断并返回 `(fisher, trigger)`；`WilderDX(high, low, close, period)` 提供 Wilder 平滑版 `DX`；`StandardVPCI(close, volume, shortPeriod, longPeriod)` 按 `VPC × VPR × VM` 计算标准量价确认指标；`SupertrendDir(high, low, close, period, multiplier)` 返回 `(line, dir)`（多头 `+1`、空头 `-1`、预热期 `NaN`）。
 * **直接传 `*Series` 便捷函数：** `WillRHL`、`MFIHLCV`、`CHOPHLC`、`CMFHLCV`、`ADLHLCV`、`EFICV` 支持直接传入自定义或辅助周期 `*Series`，无需构造完整 `*BarEnv`。
+* **原生订单流（Orderflow）指标：** 基于 K 线原生 `Volume`、`BuyVolume`、`Quote`、`TradeNum` 提供流式与向量成对实现：`VolumeDelta(volume, buyVolume)` / `EnvVolumeDelta(e)`（单根净主动买量 `2*buyVolume - volume`）、`CVD(volume, buyVolume)` / `EnvCVD(e)`（跳过孤立 `NaN` 的累计成交量差）、`RollingCVD(volume, buyVolume, period)` / `EnvRollingCVD(e, period)`（滚动窗口净主动买量）、`SessionCVD(e, anchorMinutesUTC)` / `tav.SessionCVD(times, volume, buyVolume, anchorMinutesUTC)`（按固定 UTC 分钟锚点日切重置的会话 CVD）、`TakerBuyRatio(volume, buyVolume, period)` / `EnvTakerBuyRatio(e, period)`（主动买入占比，零成交量输出 `NaN`）、`AvgTradeQuote(quote, tradeNum, period)` / `EnvAvgTradeQuote(e, period)` 与 `AvgTradeSize(volume, tradeNum, period)` / `EnvAvgTradeSize(e, period)`（笔均成交额/成交量，零笔数输出 `NaN`）。
 
 ## 如何使用(带状态缓存)
 ```go

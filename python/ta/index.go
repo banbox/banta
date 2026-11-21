@@ -394,3 +394,55 @@ func UTBot(c, atr *Series, rate float64) Series {
 func STC(obj *Series, period, fast, slow int, alpha float64) Series {
 	return *banta.STC(obj, period, fast, slow, alpha)
 }
+
+func VolumeDelta(volume, buyVolume *Series) Series {
+	return *banta.VolumeDelta(volume, buyVolume)
+}
+
+func EnvVolumeDelta(e *BarEnv) Series {
+	return *banta.EnvVolumeDelta(e)
+}
+
+func CVD(volume, buyVolume *Series) Series {
+	return *banta.CVD(volume, buyVolume)
+}
+
+func EnvCVD(e *BarEnv) Series {
+	return *banta.EnvCVD(e)
+}
+
+func RollingCVD(volume, buyVolume *Series, period int) Series {
+	return *banta.RollingCVD(volume, buyVolume, period)
+}
+
+func EnvRollingCVD(e *BarEnv, period int) Series {
+	return *banta.EnvRollingCVD(e, period)
+}
+
+func SessionCVD(e *BarEnv, anchorMinutesUTC int) Series {
+	return *banta.SessionCVD(e, anchorMinutesUTC)
+}
+
+func TakerBuyRatio(volume, buyVolume *Series, period int) Series {
+	return *banta.TakerBuyRatio(volume, buyVolume, period)
+}
+
+func EnvTakerBuyRatio(e *BarEnv, period int) Series {
+	return *banta.EnvTakerBuyRatio(e, period)
+}
+
+func AvgTradeQuote(quote, tradeNum *Series, period int) Series {
+	return *banta.AvgTradeQuote(quote, tradeNum, period)
+}
+
+func EnvAvgTradeQuote(e *BarEnv, period int) Series {
+	return *banta.EnvAvgTradeQuote(e, period)
+}
+
+func AvgTradeSize(volume, tradeNum *Series, period int) Series {
+	return *banta.AvgTradeSize(volume, tradeNum, period)
+}
+
+func EnvAvgTradeSize(e *BarEnv, period int) Series {
+	return *banta.EnvAvgTradeSize(e, period)
+}
