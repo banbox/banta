@@ -446,3 +446,137 @@ func AvgTradeSize(volume, tradeNum *Series, period int) Series {
 func EnvAvgTradeSize(e *BarEnv, period int) Series {
 	return *banta.EnvAvgTradeSize(e, period)
 }
+
+func SessionVWAP(e *BarEnv, anchorMinutesUTC int) Series {
+	return *banta.SessionVWAP(e, anchorMinutesUTC)
+}
+
+func SessionVWAPBands(e *BarEnv, anchorMinutesUTC int, mult float64) [3]Series {
+	v, u, l := banta.SessionVWAPBands(e, anchorMinutesUTC, mult)
+	return [3]Series{*v, *u, *l}
+}
+
+func WeeklyVWAP(e *BarEnv) Series {
+	return *banta.WeeklyVWAP(e)
+}
+
+func BarsSince(cond *Series) Series {
+	return *banta.BarsSince(cond)
+}
+
+func ValueWhen(cond, src *Series, occurrence int) Series {
+	return *banta.ValueWhen(cond, src, occurrence)
+}
+
+func Cum(src *Series) Series {
+	return *banta.Cum(src)
+}
+
+func Rising(src *Series, length int) Series {
+	return *banta.Rising(src, length)
+}
+
+func Falling(src *Series, length int) Series {
+	return *banta.Falling(src, length)
+}
+
+func DailyPivotPoints(e *BarEnv, method string, anchorMinutesUTC int) [7]Series {
+	p, r1, r2, r3, s1, s2, s3 := banta.DailyPivotPoints(e, method, anchorMinutesUTC)
+	return [7]Series{*p, *r1, *r2, *r3, *s1, *s2, *s3}
+}
+
+func ChandelierExit(high, low, close *Series, period int, mult float64) [3]Series {
+	ls, ss, d := banta.ChandelierExit(high, low, close, period, mult)
+	return [3]Series{*ls, *ss, *d}
+}
+
+func SqueezeMomentum(high, low, close *Series, bbLen int, bbMult float64, kcLen int, kcMult float64) [2]Series {
+	m, s := banta.SqueezeMomentum(high, low, close, bbLen, bbMult, kcLen, kcMult)
+	return [2]Series{*m, *s}
+}
+
+func Alligator(src *Series, jawLen, teethLen, lipsLen, jawOff, teethOff, lipsOff int) [3]Series {
+	j, t, l := banta.Alligator(src, jawLen, teethLen, lipsLen, jawOff, teethOff, lipsOff)
+	return [3]Series{*j, *t, *l}
+}
+
+func Fractals(high, low *Series, n int) [2]Series {
+	u, d := banta.Fractals(high, low, n)
+	return [2]Series{*u, *d}
+}
+
+func Vortex(high, low, close *Series, period int) [2]Series {
+	vp, vm := banta.Vortex(high, low, close, period)
+	return [2]Series{*vp, *vm}
+}
+
+func PPO(src *Series, fast, slow, signal int) [3]Series {
+	p, s, h := banta.PPO(src, fast, slow, signal)
+	return [3]Series{*p, *s, *h}
+}
+
+func WaveTrend(high, low, close *Series, chLen, avgLen, maLen int) [2]Series {
+	w1, w2 := banta.WaveTrend(high, low, close, chLen, avgLen, maLen)
+	return [2]Series{*w1, *w2}
+}
+
+func QQE(src *Series, rsiPeriod, sf int, wp float64) [3]Series {
+	rm, tl, d := banta.QQE(src, rsiPeriod, sf, wp)
+	return [3]Series{*rm, *tl, *d}
+}
+
+func SSLChannel(high, low, close *Series, period int) [2]Series {
+	dn, up := banta.SSLChannel(high, low, close, period)
+	return [2]Series{*dn, *up}
+}
+
+func WaddahAttar(close *Series, fast, slow, bbLen int, bbMult, mult float64) [2]Series {
+	tr, ex := banta.WaddahAttar(close, fast, slow, bbLen, bbMult, mult)
+	return [2]Series{*tr, *ex}
+}
+
+func McGinleyDynamic(src *Series, period int) Series {
+	return *banta.McGinleyDynamic(src, period)
+}
+
+func ElderRay(high, low, close *Series, period int) [2]Series {
+	bull, bear := banta.ElderRay(high, low, close, period)
+	return [2]Series{*bull, *bear}
+}
+
+func RollingVolumeProfile(high, low, close, volume *Series, period, numBins int, valueAreaPct float64) [3]Series {
+	poc, vah, val := banta.RollingVolumeProfile(high, low, close, volume, period, numBins, valueAreaPct)
+	return [3]Series{*poc, *vah, *val}
+}
+
+func CDLDOJI(open, high, low, close *Series) Series {
+	return *banta.CDLDOJI(open, high, low, close)
+}
+
+func CDLMARUBOZU(open, high, low, close *Series) Series {
+	return *banta.CDLMARUBOZU(open, high, low, close)
+}
+
+func CDLHARAMI(open, high, low, close *Series) Series {
+	return *banta.CDLHARAMI(open, high, low, close)
+}
+
+func CDLEVENINGSTAR(open, high, low, close *Series) Series {
+	return *banta.CDLEVENINGSTAR(open, high, low, close)
+}
+
+func CDL3WHITESOLDIERS(open, high, low, close *Series) Series {
+	return *banta.CDL3WHITESOLDIERS(open, high, low, close)
+}
+
+func CDL3BLACKCROWS(open, high, low, close *Series) Series {
+	return *banta.CDL3BLACKCROWS(open, high, low, close)
+}
+
+func CDLPIERCING(open, high, low, close *Series) Series {
+	return *banta.CDLPIERCING(open, high, low, close)
+}
+
+func CDLDARKCLOUDCOVER(open, high, low, close *Series) Series {
+	return *banta.CDLDARKCLOUDCOVER(open, high, low, close)
+}

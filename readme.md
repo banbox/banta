@@ -65,6 +65,13 @@
 | SupertrendDir | -- |      --      |        --        |     ✔     |      ✔      |
 | VolumeDelta / CVD / RollingCVD / SessionCVD | -- | -- | -- | -- |     ✔      |
 | TakerBuyRatio / AvgTradeQuote / AvgTradeSize | -- | -- | -- | -- |    --     |
+| SessionVWAP / SessionVWAPBands / WeeklyVWAP | -- | -- | -- |  ✔  |     ✔      |
+| BarsSince / ValueWhen / Cum / Rising / Falling | -- | -- | -- | -- |   ✔      |
+| DailyPivotPoints (Classic/Fib/Camarilla/Woodie) | -- | -- | -- | -- |  ✔      |
+| ChandelierExit / SqueezeMomentum / Alligator / Fractals | -- | -- | -- | ✔ | ✔ |
+| Vortex / PPO / WaveTrend / QQE / SSLChannel | -- | ✔~ | ✔~ |  ✔  |     ✔      |
+| WaddahAttar / McGinleyDynamic / ElderRay / RollingVolumeProfile | -- | -- | -- | ✔ | ✔ |
+| CDLDOJI / CDLMARUBOZU / CDLHARAMI / CDLEVENINGSTAR / CDL3WHITESOLDIERS / CDL3BLACKCROWS / CDLPIERCING / CDLDARKCLOUDCOVER | -- | ✔~ | ✔~ | ✔~ | ✔~ |
 
 ```text
 --  This platform does not have the indicator
@@ -77,6 +84,8 @@ Ti Inconsistent with this platform's results
 * **Standard Variants (preserving legacy signatures):** `EhlersMAMA(src, fastLimit, slowLimit)` returns `(mama, fama)` using Hilbert phase-rate adaptation; `FisherTransform(high, low, period)` returns `(fisher, trigger)` with `0.33/0.67` smoothing and `±0.999` clamping; `WilderDX(high, low, close, period)` computes Wilder-smoothed `DX`; `StandardVPCI(close, volume, shortPeriod, longPeriod)` computes `VPC × VPR × VM`; `SupertrendDir(high, low, close, period, multiplier)` returns `(line, dir)` with `+1` bull / `-1` bear direction.
 * **Direct `*Series` Helpers:** `WillRHL`, `MFIHLCV`, `CHOPHLC`, `CMFHLCV`, `ADLHLCV`, and `EFICV` accept `*Series` inputs directly without requiring a full `*BarEnv`.
 * **Native Orderflow Indicators:** Built on candle-native `Volume`, `BuyVolume`, `Quote`, and `TradeNum` in both stateful (`banta`) and vector (`tav`) modes: `VolumeDelta(volume, buyVolume)` / `EnvVolumeDelta(e)` (`2*buyVolume - volume`), `CVD(volume, buyVolume)` / `EnvCVD(e)` (cumulative delta skipping isolated `NaN`s), `RollingCVD(volume, buyVolume, period)` / `EnvRollingCVD(e, period)` (rolling window net delta), `SessionCVD(e, anchorMinutesUTC)` / `tav.SessionCVD(times, volume, buyVolume, anchorMinutesUTC)` (session CVD resetting at fixed daily UTC minute anchors), `TakerBuyRatio(volume, buyVolume, period)` / `EnvTakerBuyRatio(e, period)` (taker buy ratio in `[0, 1]`, `NaN` when volume `<= 0`), and `AvgTradeQuote(quote, tradeNum, period)` / `EnvAvgTradeQuote(e, period)` plus `AvgTradeSize(volume, tradeNum, period)` / `EnvAvgTradeSize(e, period)` (average quote/volume per trade, `NaN` when `tradeNum <= 0`).
+* **Session/Weekly VWAP & Causal Daily Pivot Points:** `SessionVWAP(e, anchorMinutesUTC)` and `SessionVWAPBands(e, anchorMinutesUTC, mult)` compute daily-anchored VWAP and volume-weighted standard deviation bands `(vwap, upper, lower)`; `WeeklyVWAP(e)` resets at UTC Monday `00:00`; `DailyPivotPoints(e, method, anchorMinutesUTC)` causally computes `(P, R1, R2, R3, S1, S2, S3)` from the prior completed daily bucket (`"classic"`, `"fibonacci"`, `"camarilla"`, `"woodie"`).
+* **PineScript Sequence Operators & High-Frequency Trend/Momentum/Profile/Candle Indicators:** Paired stateful and vector implementations for `BarsSince`, `ValueWhen`, `Cum`, `Rising`, `Falling`, `ChandelierExit`, `SqueezeMomentum`, `Alligator`, `Fractals`, `Vortex`, `PPO`, `WaveTrend`, `QQE`, `SSLChannel`, `WaddahAttar`, `McGinleyDynamic`, `ElderRay`, `RollingVolumeProfile` (rolling equal-bin volume profile outputting `(poc, vah, val)`), and candlestick patterns `CDLDOJI`, `CDLMARUBOZU`, `CDLHARAMI`, `CDLEVENINGSTAR`, `CDL3WHITESOLDIERS`, `CDL3BLACKCROWS`, `CDLPIERCING`, `CDLDARKCLOUDCOVER`.
 
 ## How to Use (State-Caching Mode)
 ```go

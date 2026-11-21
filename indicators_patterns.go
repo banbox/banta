@@ -158,6 +158,157 @@ func CDLSHOOTINGSTAR(open, high, low, close *Series) *Series {
 	return candlePatternSingle(open, high, low, close, "_cdlshootingstar", func(o, h, l, c float64) bool { b, u, d := candleParts(o, h, l, c); return u >= 2*b && d <= b && c < o })
 }
 
+func CDLDOJI(open, high, low, close *Series) *Series {
+	return candlePatternSingle(open, high, low, close, "_cdldoji", func(o, h, l, c float64) bool {
+		return h > l && math.Abs(c-o) <= (h-l)*0.1
+	})
+}
+
+func CDLMARUBOZU(open, high, low, close *Series) *Series {
+	res := close.To("_cdlmarubozu", pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
+	if !res.Cached() {
+		o, h, l, c := open.Get(0), high.Get(0), low.Get(0), close.Get(0)
+		rng := h - l
+		b, u, d := candleParts(o, h, l, c)
+		if rng > 0 && b >= 0.8*rng && u <= 0.05*rng && d <= 0.05*rng {
+			if c > o {
+				res.Append(100.0)
+			} else if c < o {
+				res.Append(-100.0)
+			} else {
+				res.Append(0.0)
+			}
+		} else {
+			res.Append(0.0)
+		}
+	}
+	return res
+}
+
+func CDLHARAMI(open, high, low, close *Series) *Series {
+	res := close.To("_cdlharami", pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
+	if !res.Cached() {
+		if close.Len() < 2 {
+			res.Append(0.0)
+		} else {
+			o0, c0, o1, c1 := open.Get(0), close.Get(0), open.Get(1), close.Get(1)
+			b0, b1 := math.Abs(c0-o0), math.Abs(c1-o1)
+			bull := c1 < o1 && c0 > o0 && b0 < b1 && o0 >= c1 && c0 <= o1
+			bear := c1 > o1 && c0 < o0 && b0 < b1 && o0 <= c1 && c0 >= o1
+			if bull {
+				res.Append(100.0)
+			} else if bear {
+				res.Append(-100.0)
+			} else {
+				res.Append(0.0)
+			}
+		}
+	}
+	return res
+}
+
+func CDLEVENINGSTAR(open, high, low, close *Series) *Series {
+	res := close.To("_cdleveningstar", pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
+	if !res.Cached() {
+		if close.Len() < 3 {
+			res.Append(0.0)
+		} else {
+			o0, c0 := open.Get(0), close.Get(0)
+			o1, c1 := open.Get(1), close.Get(1)
+			o2, c2 := open.Get(2), close.Get(2)
+			b2 := c2 - o2
+			b1 := math.Abs(c1 - o1)
+			mid2 := (o2 + c2) * 0.5
+			if b2 > 0 && b1 <= b2*0.5 && math.Min(o1, c1) >= mid2 && c0 < o0 && c0 < mid2 {
+				res.Append(-100.0)
+			} else {
+				res.Append(0.0)
+			}
+		}
+	}
+	return res
+}
+
+func CDL3WHITESOLDIERS(open, high, low, close *Series) *Series {
+	res := close.To("_cdl3whitesoldiers", pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
+	if !res.Cached() {
+		if close.Len() < 3 {
+			res.Append(0.0)
+		} else {
+			o0, h0, c0 := open.Get(0), high.Get(0), close.Get(0)
+			o1, h1, c1 := open.Get(1), high.Get(1), close.Get(1)
+			o2, h2, c2 := open.Get(2), high.Get(2), close.Get(2)
+			bull3 := c2 > o2 && c1 > o1 && c0 > o0
+			higherCloses := c1 > c2 && c0 > c1
+			opensInBody := o1 >= o2 && o1 <= c2 && o0 >= o1 && o0 <= c1
+			shortWicks := (h2-c2) <= (c2-o2) && (h1-c1) <= (c1-o1) && (h0-c0) <= (c0-o0)
+			if bull3 && higherCloses && opensInBody && shortWicks {
+				res.Append(100.0)
+			} else {
+				res.Append(0.0)
+			}
+		}
+	}
+	return res
+}
+
+func CDL3BLACKCROWS(open, high, low, close *Series) *Series {
+	res := close.To("_cdl3blackcrows", pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
+	if !res.Cached() {
+		if close.Len() < 3 {
+			res.Append(0.0)
+		} else {
+			o0, l0, c0 := open.Get(0), low.Get(0), close.Get(0)
+			o1, l1, c1 := open.Get(1), low.Get(1), close.Get(1)
+			o2, l2, c2 := open.Get(2), low.Get(2), close.Get(2)
+			bear3 := c2 < o2 && c1 < o1 && c0 < o0
+			lowerCloses := c1 < c2 && c0 < c1
+			opensInBody := o1 <= o2 && o1 >= c2 && o0 <= o1 && o0 >= c1
+			shortWicks := (c2-l2) <= (o2-c2) && (c1-l1) <= (o1-c1) && (c0-l0) <= (o0-c0)
+			if bear3 && lowerCloses && opensInBody && shortWicks {
+				res.Append(-100.0)
+			} else {
+				res.Append(0.0)
+			}
+		}
+	}
+	return res
+}
+
+func CDLPIERCING(open, high, low, close *Series) *Series {
+	res := close.To("_cdlpiercing", pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
+	if !res.Cached() {
+		if close.Len() < 2 {
+			res.Append(0.0)
+		} else {
+			o0, c0, o1, c1 := open.Get(0), close.Get(0), open.Get(1), close.Get(1)
+			if c1 < o1 && c0 > o0 && o0 < c1 && c0 > (o1+c1)*0.5 && c0 < o1 {
+				res.Append(100.0)
+			} else {
+				res.Append(0.0)
+			}
+		}
+	}
+	return res
+}
+
+func CDLDARKCLOUDCOVER(open, high, low, close *Series) *Series {
+	res := close.To("_cdldarkcloudcover", pkey(ikey(open.ID), ikey(high.ID), ikey(low.ID)))
+	if !res.Cached() {
+		if close.Len() < 2 {
+			res.Append(0.0)
+		} else {
+			o0, c0, o1, c1 := open.Get(0), close.Get(0), open.Get(1), close.Get(1)
+			if c1 > o1 && c0 < o0 && o0 > c1 && c0 < (o1+c1)*0.5 && c0 > o1 {
+				res.Append(-100.0)
+			} else {
+				res.Append(0.0)
+			}
+		}
+	}
+	return res
+}
+
 func PivotLow(src *Series, left, right int) *Series {
 	res := src.To("_pivotlow", left*1000+right)
 	if !res.Cached() {

@@ -119,6 +119,14 @@ func pkey(values ...uint64) int {
 
 func ikey(value int) uint64     { return uint64(int64(value)) }
 func fkey(value float64) uint64 { return math.Float64bits(value) }
+func skey(value string) uint64 {
+	h := uint64(14695981039346656037)
+	for i := 0; i < len(value); i++ {
+		h ^= uint64(value[i])
+		h *= 1099511628211
+	}
+	return h
+}
 
 type cmdSta struct {
 	subs   []float64
@@ -272,6 +280,7 @@ type rollingRatioState struct {
 }
 
 const sessionDayMS int64 = 86_400_000
+const sessionWeekMS int64 = 7 * sessionDayMS
 
 func sessionBucketUTC(ms int64, anchorMinutesUTC int) int64 {
 	diff := ms - int64(anchorMinutesUTC)*60_000
@@ -279,6 +288,16 @@ func sessionBucketUTC(ms int64, anchorMinutesUTC int) int64 {
 		return diff / sessionDayMS
 	}
 	return (diff - sessionDayMS + 1) / sessionDayMS
+}
+
+// weeklyBucketUTC buckets Unix milliseconds into UTC weeks resetting at Monday 00:00 UTC.
+// 1970-01-01 00:00 UTC was Thursday (+3 days after Monday 1969-12-29 00:00 UTC).
+func weeklyBucketUTC(ms int64) int64 {
+	diff := ms + 3*sessionDayMS
+	if diff >= 0 {
+		return diff / sessionWeekMS
+	}
+	return (diff - sessionWeekMS + 1) / sessionWeekMS
 }
 
 var (

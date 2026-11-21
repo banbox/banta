@@ -489,3 +489,137 @@ func AvgTradeQuote(quote, tradeNum []float64, period int) []float64 {
 func AvgTradeSize(volume, tradeNum []float64, period int) []float64 {
 	return banta_tav.AvgTradeSize(volume, tradeNum, period)
 }
+
+func SessionVWAP(times []int64, high, low, close, volume []float64, anchorMinutesUTC int) []float64 {
+	return banta_tav.SessionVWAP(times, high, low, close, volume, anchorMinutesUTC)
+}
+
+func SessionVWAPBands(times []int64, high, low, close, volume []float64, anchorMinutesUTC int, mult float64) [3][]float64 {
+	v, u, l := banta_tav.SessionVWAPBands(times, high, low, close, volume, anchorMinutesUTC, mult)
+	return [3][]float64{v, u, l}
+}
+
+func WeeklyVWAP(times []int64, high, low, close, volume []float64) []float64 {
+	return banta_tav.WeeklyVWAP(times, high, low, close, volume)
+}
+
+func BarsSince(cond []float64) []float64 {
+	return banta_tav.BarsSince(cond)
+}
+
+func ValueWhen(cond, src []float64, occurrence int) []float64 {
+	return banta_tav.ValueWhen(cond, src, occurrence)
+}
+
+func Cum(src []float64) []float64 {
+	return banta_tav.Cum(src)
+}
+
+func Rising(src []float64, length int) []float64 {
+	return banta_tav.Rising(src, length)
+}
+
+func Falling(src []float64, length int) []float64 {
+	return banta_tav.Falling(src, length)
+}
+
+func DailyPivotPoints(times []int64, open, high, low, close []float64, method string, anchorMinutesUTC int) [7][]float64 {
+	p, r1, r2, r3, s1, s2, s3 := banta_tav.DailyPivotPoints(times, open, high, low, close, method, anchorMinutesUTC)
+	return [7][]float64{p, r1, r2, r3, s1, s2, s3}
+}
+
+func ChandelierExit(high, low, close []float64, period int, mult float64) [3][]float64 {
+	ls, ss, d := banta_tav.ChandelierExit(high, low, close, period, mult)
+	return [3][]float64{ls, ss, d}
+}
+
+func SqueezeMomentum(high, low, close []float64, bbLen int, bbMult float64, kcLen int, kcMult float64) [2][]float64 {
+	m, s := banta_tav.SqueezeMomentum(high, low, close, bbLen, bbMult, kcLen, kcMult)
+	return [2][]float64{m, s}
+}
+
+func Alligator(src []float64, jawLen, teethLen, lipsLen, jawOff, teethOff, lipsOff int) [3][]float64 {
+	j, t, l := banta_tav.Alligator(src, jawLen, teethLen, lipsLen, jawOff, teethOff, lipsOff)
+	return [3][]float64{j, t, l}
+}
+
+func Fractals(high, low []float64, n int) [2][]float64 {
+	u, d := banta_tav.Fractals(high, low, n)
+	return [2][]float64{u, d}
+}
+
+func Vortex(high, low, close []float64, period int) [2][]float64 {
+	vp, vm := banta_tav.Vortex(high, low, close, period)
+	return [2][]float64{vp, vm}
+}
+
+func PPO(src []float64, fast, slow, signal int) [3][]float64 {
+	p, s, h := banta_tav.PPO(src, fast, slow, signal)
+	return [3][]float64{p, s, h}
+}
+
+func WaveTrend(high, low, close []float64, chLen, avgLen, maLen int) [2][]float64 {
+	w1, w2 := banta_tav.WaveTrend(high, low, close, chLen, avgLen, maLen)
+	return [2][]float64{w1, w2}
+}
+
+func QQE(src []float64, rsiPeriod, sf int, wp float64) [3][]float64 {
+	rm, tl, d := banta_tav.QQE(src, rsiPeriod, sf, wp)
+	return [3][]float64{rm, tl, d}
+}
+
+func SSLChannel(high, low, close []float64, period int) [2][]float64 {
+	dn, up := banta_tav.SSLChannel(high, low, close, period)
+	return [2][]float64{dn, up}
+}
+
+func WaddahAttar(close []float64, fast, slow, bbLen int, bbMult, mult float64) [2][]float64 {
+	tr, ex := banta_tav.WaddahAttar(close, fast, slow, bbLen, bbMult, mult)
+	return [2][]float64{tr, ex}
+}
+
+func McGinleyDynamic(src []float64, period int) []float64 {
+	return banta_tav.McGinleyDynamic(src, period)
+}
+
+func ElderRay(high, low, close []float64, period int) [2][]float64 {
+	bull, bear := banta_tav.ElderRay(high, low, close, period)
+	return [2][]float64{bull, bear}
+}
+
+func RollingVolumeProfile(high, low, close, volume []float64, period, numBins int, valueAreaPct float64) [3][]float64 {
+	poc, vah, val := banta_tav.RollingVolumeProfile(high, low, close, volume, period, numBins, valueAreaPct)
+	return [3][]float64{poc, vah, val}
+}
+
+func CDLDOJI(o, h, l, c []float64) []float64 {
+	return banta_tav.CDLDOJI(o, h, l, c)
+}
+
+func CDLMARUBOZU(o, h, l, c []float64) []float64 {
+	return banta_tav.CDLMARUBOZU(o, h, l, c)
+}
+
+func CDLHARAMI(o, h, l, c []float64) []float64 {
+	return banta_tav.CDLHARAMI(o, h, l, c)
+}
+
+func CDLEVENINGSTAR(o, h, l, c []float64) []float64 {
+	return banta_tav.CDLEVENINGSTAR(o, h, l, c)
+}
+
+func CDL3WHITESOLDIERS(o, h, l, c []float64) []float64 {
+	return banta_tav.CDL3WHITESOLDIERS(o, h, l, c)
+}
+
+func CDL3BLACKCROWS(o, h, l, c []float64) []float64 {
+	return banta_tav.CDL3BLACKCROWS(o, h, l, c)
+}
+
+func CDLPIERCING(o, h, l, c []float64) []float64 {
+	return banta_tav.CDLPIERCING(o, h, l, c)
+}
+
+func CDLDARKCLOUDCOVER(o, h, l, c []float64) []float64 {
+	return banta_tav.CDLDARKCLOUDCOVER(o, h, l, c)
+}

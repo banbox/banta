@@ -123,6 +123,140 @@ func CDLSHOOTINGSTAR(o, h, l, c []float64) []float64 {
 	return r
 }
 
+func CDLDOJI(o, h, l, c []float64) []float64 {
+	n := len(c)
+	r := make([]float64, n)
+	if len(o) < n || len(h) < n || len(l) < n {
+		return r
+	}
+	for i := 0; i < n; i++ {
+		if h[i] > l[i] && math.Abs(c[i]-o[i]) <= (h[i]-l[i])*0.1 {
+			r[i] = 100
+		}
+	}
+	return r
+}
+
+func CDLMARUBOZU(o, h, l, c []float64) []float64 {
+	n := len(c)
+	r := make([]float64, n)
+	if len(o) < n || len(h) < n || len(l) < n {
+		return r
+	}
+	for i := 0; i < n; i++ {
+		rng := h[i] - l[i]
+		b, u, d := candleParts(o[i], h[i], l[i], c[i])
+		if rng > 0 && b >= 0.8*rng && u <= 0.05*rng && d <= 0.05*rng {
+			if c[i] > o[i] {
+				r[i] = 100
+			} else if c[i] < o[i] {
+				r[i] = -100
+			}
+		}
+	}
+	return r
+}
+
+func CDLHARAMI(o, h, l, c []float64) []float64 {
+	n := len(c)
+	r := make([]float64, n)
+	if len(o) < n || len(h) < n || len(l) < n {
+		return r
+	}
+	for i := 1; i < n; i++ {
+		b0, b1 := math.Abs(c[i]-o[i]), math.Abs(c[i-1]-o[i-1])
+		bull := c[i-1] < o[i-1] && c[i] > o[i] && b0 < b1 && o[i] >= c[i-1] && c[i] <= o[i-1]
+		bear := c[i-1] > o[i-1] && c[i] < o[i] && b0 < b1 && o[i] <= c[i-1] && c[i] >= o[i-1]
+		if bull {
+			r[i] = 100
+		} else if bear {
+			r[i] = -100
+		}
+	}
+	return r
+}
+
+func CDLEVENINGSTAR(o, h, l, c []float64) []float64 {
+	n := len(c)
+	r := make([]float64, n)
+	if len(o) < n || len(h) < n || len(l) < n {
+		return r
+	}
+	for i := 2; i < n; i++ {
+		b2 := c[i-2] - o[i-2]
+		b1 := math.Abs(c[i-1] - o[i-1])
+		mid2 := (o[i-2] + c[i-2]) * 0.5
+		if b2 > 0 && b1 <= b2*0.5 && math.Min(o[i-1], c[i-1]) >= mid2 && c[i] < o[i] && c[i] < mid2 {
+			r[i] = -100
+		}
+	}
+	return r
+}
+
+func CDL3WHITESOLDIERS(o, h, l, c []float64) []float64 {
+	n := len(c)
+	r := make([]float64, n)
+	if len(o) < n || len(h) < n || len(l) < n {
+		return r
+	}
+	for i := 2; i < n; i++ {
+		bull3 := c[i-2] > o[i-2] && c[i-1] > o[i-1] && c[i] > o[i]
+		higherCloses := c[i-1] > c[i-2] && c[i] > c[i-1]
+		opensInBody := o[i-1] >= o[i-2] && o[i-1] <= c[i-2] && o[i] >= o[i-1] && o[i] <= c[i-1]
+		shortWicks := (h[i-2]-c[i-2]) <= (c[i-2]-o[i-2]) && (h[i-1]-c[i-1]) <= (c[i-1]-o[i-1]) && (h[i]-c[i]) <= (c[i]-o[i])
+		if bull3 && higherCloses && opensInBody && shortWicks {
+			r[i] = 100
+		}
+	}
+	return r
+}
+
+func CDL3BLACKCROWS(o, h, l, c []float64) []float64 {
+	n := len(c)
+	r := make([]float64, n)
+	if len(o) < n || len(h) < n || len(l) < n {
+		return r
+	}
+	for i := 2; i < n; i++ {
+		bear3 := c[i-2] < o[i-2] && c[i-1] < o[i-1] && c[i] < o[i]
+		lowerCloses := c[i-1] < c[i-2] && c[i] < c[i-1]
+		opensInBody := o[i-1] <= o[i-2] && o[i-1] >= c[i-2] && o[i] <= o[i-1] && o[i] >= c[i-1]
+		shortWicks := (c[i-2]-l[i-2]) <= (o[i-2]-c[i-2]) && (c[i-1]-l[i-1]) <= (o[i-1]-c[i-1]) && (c[i]-l[i]) <= (o[i]-c[i])
+		if bear3 && lowerCloses && opensInBody && shortWicks {
+			r[i] = -100
+		}
+	}
+	return r
+}
+
+func CDLPIERCING(o, h, l, c []float64) []float64 {
+	n := len(c)
+	r := make([]float64, n)
+	if len(o) < n || len(h) < n || len(l) < n {
+		return r
+	}
+	for i := 1; i < n; i++ {
+		if c[i-1] < o[i-1] && c[i] > o[i] && o[i] < c[i-1] && c[i] > (o[i-1]+c[i-1])*0.5 && c[i] < o[i-1] {
+			r[i] = 100
+		}
+	}
+	return r
+}
+
+func CDLDARKCLOUDCOVER(o, h, l, c []float64) []float64 {
+	n := len(c)
+	r := make([]float64, n)
+	if len(o) < n || len(h) < n || len(l) < n {
+		return r
+	}
+	for i := 1; i < n; i++ {
+		if c[i-1] > o[i-1] && c[i] < o[i] && o[i] > c[i-1] && c[i] < (o[i-1]+c[i-1])*0.5 && c[i] > o[i-1] {
+			r[i] = -100
+		}
+	}
+	return r
+}
+
 func PivotHigh(data []float64, left, right int) []float64 {
 	r := make([]float64, len(data))
 	for i := range r {
