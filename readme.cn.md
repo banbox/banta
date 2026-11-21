@@ -71,6 +71,10 @@
 | Vortex / PPO / WaveTrend / QQE / SSLChannel | -- | ✔~ | ✔~ |  ✔  |     ✔      |
 | WaddahAttar / McGinleyDynamic / ElderRay / RollingVolumeProfile | -- | -- | -- | ✔ | ✔ |
 | CDLDOJI / CDLMARUBOZU / CDLHARAMI / CDLEVENINGSTAR / CDL3WHITESOLDIERS / CDL3BLACKCROWS / CDLPIERCING / CDLDARKCLOUDCOVER | -- | ✔~ | ✔~ | ✔~ | ✔~ |
+| Kalman1D / KalmanTrend / LaguerreFilter / LaguerreRSI / Butterworth2 / GaussianFilter | -- | -- | -- | ✔~ | ✔ |
+| ZScore / Skew / Kurt / RollingQuantile / RollingBeta / RSquare | -- | -- | -- | ✔ | ✔ |
+| Hurst / FDI / ShannonEntropy / ParkinsonVol / GarmanKlassVol / YangZhangVol | -- | -- | -- | ✔~ | ✔ |
+| LorentzianKNN / RollingKMeans3 | -- | -- | -- | -- | ✔ |
 ```text
 -- 此平台没有该指标
 ✔  和此平台计算结果一致
@@ -84,6 +88,7 @@ Ti  和此平台计算结果不一致
 * **原生订单流（Orderflow）指标：** 基于 K 线原生 `Volume`、`BuyVolume`、`Quote`、`TradeNum` 提供流式与向量成对实现：`VolumeDelta(volume, buyVolume)` / `EnvVolumeDelta(e)`（单根净主动买量 `2*buyVolume - volume`）、`CVD(volume, buyVolume)` / `EnvCVD(e)`（跳过孤立 `NaN` 的累计成交量差）、`RollingCVD(volume, buyVolume, period)` / `EnvRollingCVD(e, period)`（滚动窗口净主动买量）、`SessionCVD(e, anchorMinutesUTC)` / `tav.SessionCVD(times, volume, buyVolume, anchorMinutesUTC)`（按固定 UTC 分钟锚点日切重置的会话 CVD）、`TakerBuyRatio(volume, buyVolume, period)` / `EnvTakerBuyRatio(e, period)`（主动买入占比，零成交量输出 `NaN`）、`AvgTradeQuote(quote, tradeNum, period)` / `EnvAvgTradeQuote(e, period)` 与 `AvgTradeSize(volume, tradeNum, period)` / `EnvAvgTradeSize(e, period)`（笔均成交额/成交量，零笔数输出 `NaN`）。
 * **锚定会话/周内 VWAP 与日枢轴点：** `SessionVWAP(e, anchorMinutesUTC)` 与 `SessionVWAPBands(e, anchorMinutesUTC, mult)` 按每日固定 UTC 分钟锚点自动重置累计成交量加权均价及容量加权标准差通道 `(vwap, upper, lower)`；`WeeklyVWAP(e)` 按 UTC 周一 `00:00` 重置；`DailyPivotPoints(e, method, anchorMinutesUTC)` 无前视地基于上一完整日桶输出 `(P, R1, R2, R3, S1, S2, S3)`，支持 `"classic"`、`"fibonacci"`、`"camarilla"`、`"woodie"`。
 * **PineScript 序列状态算子与高频现代趋势/筹码/K 线形态：** 提供 `BarsSince(cond)`、`ValueWhen(cond, src, occurrence)`、`Cum(src)`、`Rising(src, length)`、`Falling(src, length)`；现代趋势/动量/波动/筹码指标 `ChandelierExit`、`SqueezeMomentum`、`Alligator`、`Fractals`、`Vortex`、`PPO`、`WaveTrend`、`QQE`、`SSLChannel`、`WaddahAttar`、`McGinleyDynamic`、`ElderRay`、`RollingVolumeProfile`（滚动价格分箱输出 `(poc, vah, val)`）；以及 K 线形态 `CDLDOJI`、`CDLMARUBOZU`、`CDLHARAMI`、`CDLEVENINGSTAR`、`CDL3WHITESOLDIERS`、`CDL3BLACKCROWS`、`CDLPIERCING`、`CDLDARKCLOUDCOVER`（均在 `tav` 中同步提供纯切片向量版）。
+* **纯确定性在线统计、信号处理滤波、OHLC 波动率与近邻聚类指标：** 提供 `O(1)` 递推滤波器 `Kalman1D(src, processNoise, measNoise)`、`KalmanTrend(src, processNoise, measNoise)`（输出 `(level, velocity)`）、`LaguerreFilter(src, gamma)`、`LaguerreRSI(src, gamma)`（`0..100`）、`Butterworth2(src, period)`、`GaussianFilter(src, period, poles)`（`poles ∈ [1, 4]`）；滚动统计与自相似结构 `ZScore`（`ddof=0`，零标准差输出 `0`）、`Skew`、`Kurt`、`RollingQuantile`、`RollingBeta`（输出 `(beta, alpha)`）、`RSquare`、`Hurst`（R/S 重标极差赫斯特指数）、`FDI`（Sevcik 分形维数 $\in [1, 2]$）、`ShannonEntropy`（归一化等宽分箱香农熵 $\in [0, 1]$）；高低开收波动率 `ParkinsonVol`、`GarmanKlassVol`、`YangZhangVol`；以及严格无前视洛伦兹近邻打分 `LorentzianKNN(close, f1, f2, f3, f4, lookback, k, horizon, stride)`（支持 2~4 个非 `nil` 特征，输出 `[-k, +k]`）与零随机种子一维三档聚类 `RollingKMeans3(src, period, maxIter)`（输出 `(cluster, lowCentroid, midCentroid, highCentroid)`）。
 
 ## 如何使用(带状态缓存)
 ```go

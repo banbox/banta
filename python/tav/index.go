@@ -623,3 +623,86 @@ func CDLPIERCING(o, h, l, c []float64) []float64 {
 func CDLDARKCLOUDCOVER(o, h, l, c []float64) []float64 {
 	return banta_tav.CDLDARKCLOUDCOVER(o, h, l, c)
 }
+
+func Kalman1D(src []float64, processNoise, measNoise float64) []float64 {
+	return banta_tav.Kalman1D(src, processNoise, measNoise)
+}
+
+func KalmanTrend(src []float64, processNoise, measNoise float64) [2][]float64 {
+	lvl, vel := banta_tav.KalmanTrend(src, processNoise, measNoise)
+	return [2][]float64{lvl, vel}
+}
+
+func LaguerreFilter(src []float64, gamma float64) []float64 {
+	return banta_tav.LaguerreFilter(src, gamma)
+}
+
+func LaguerreRSI(src []float64, gamma float64) []float64 {
+	return banta_tav.LaguerreRSI(src, gamma)
+}
+
+func Butterworth2(src []float64, period int) []float64 {
+	return banta_tav.Butterworth2(src, period)
+}
+
+func GaussianFilter(src []float64, period, poles int) []float64 {
+	return banta_tav.GaussianFilter(src, period, poles)
+}
+
+func ZScore(src []float64, period int) []float64 {
+	return banta_tav.ZScore(src, period)
+}
+
+func Skew(src []float64, period int) []float64 {
+	return banta_tav.Skew(src, period)
+}
+
+func Kurt(src []float64, period int) []float64 {
+	return banta_tav.Kurt(src, period)
+}
+
+func RollingQuantile(src []float64, period int, q float64) []float64 {
+	return banta_tav.RollingQuantile(src, period, q)
+}
+
+func RollingBeta(y, x []float64, period int) [2][]float64 {
+	b, a := banta_tav.RollingBeta(y, x, period)
+	return [2][]float64{b, a}
+}
+
+func RSquare(src []float64, period int) []float64 {
+	return banta_tav.RSquare(src, period)
+}
+
+func Hurst(src []float64, period int) []float64 {
+	return banta_tav.Hurst(src, period)
+}
+
+func FDI(src []float64, period int) []float64 {
+	return banta_tav.FDI(src, period)
+}
+
+func ShannonEntropy(src []float64, period, numBins int) []float64 {
+	return banta_tav.ShannonEntropy(src, period, numBins)
+}
+
+func ParkinsonVol(high, low []float64, period int) []float64 {
+	return banta_tav.ParkinsonVol(high, low, period)
+}
+
+func GarmanKlassVol(open, high, low, close []float64, period int) []float64 {
+	return banta_tav.GarmanKlassVol(open, high, low, close, period)
+}
+
+func YangZhangVol(open, high, low, close []float64, period int) []float64 {
+	return banta_tav.YangZhangVol(open, high, low, close, period)
+}
+
+func LorentzianKNN(close, f1, f2, f3, f4 []float64, lookback, k, horizon, stride int) []float64 {
+	return banta_tav.LorentzianKNN(close, f1, f2, f3, f4, lookback, k, horizon, stride)
+}
+
+func RollingKMeans3(src []float64, period, maxIter int) [4][]float64 {
+	cls, low, mid, high := banta_tav.RollingKMeans3(src, period, maxIter)
+	return [4][]float64{cls, low, mid, high}
+}

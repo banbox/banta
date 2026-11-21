@@ -580,3 +580,86 @@ func CDLPIERCING(open, high, low, close *Series) Series {
 func CDLDARKCLOUDCOVER(open, high, low, close *Series) Series {
 	return *banta.CDLDARKCLOUDCOVER(open, high, low, close)
 }
+
+func Kalman1D(src *Series, processNoise, measNoise float64) Series {
+	return *banta.Kalman1D(src, processNoise, measNoise)
+}
+
+func KalmanTrend(src *Series, processNoise, measNoise float64) [2]Series {
+	lvl, vel := banta.KalmanTrend(src, processNoise, measNoise)
+	return [2]Series{*lvl, *vel}
+}
+
+func LaguerreFilter(src *Series, gamma float64) Series {
+	return *banta.LaguerreFilter(src, gamma)
+}
+
+func LaguerreRSI(src *Series, gamma float64) Series {
+	return *banta.LaguerreRSI(src, gamma)
+}
+
+func Butterworth2(src *Series, period int) Series {
+	return *banta.Butterworth2(src, period)
+}
+
+func GaussianFilter(src *Series, period, poles int) Series {
+	return *banta.GaussianFilter(src, period, poles)
+}
+
+func ZScore(src *Series, period int) Series {
+	return *banta.ZScore(src, period)
+}
+
+func Skew(src *Series, period int) Series {
+	return *banta.Skew(src, period)
+}
+
+func Kurt(src *Series, period int) Series {
+	return *banta.Kurt(src, period)
+}
+
+func RollingQuantile(src *Series, period int, q float64) Series {
+	return *banta.RollingQuantile(src, period, q)
+}
+
+func RollingBeta(y, x *Series, period int) [2]Series {
+	b, a := banta.RollingBeta(y, x, period)
+	return [2]Series{*b, *a}
+}
+
+func RSquare(src *Series, period int) Series {
+	return *banta.RSquare(src, period)
+}
+
+func Hurst(src *Series, period int) Series {
+	return *banta.Hurst(src, period)
+}
+
+func FDI(src *Series, period int) Series {
+	return *banta.FDI(src, period)
+}
+
+func ShannonEntropy(src *Series, period, numBins int) Series {
+	return *banta.ShannonEntropy(src, period, numBins)
+}
+
+func ParkinsonVol(high, low *Series, period int) Series {
+	return *banta.ParkinsonVol(high, low, period)
+}
+
+func GarmanKlassVol(open, high, low, close *Series, period int) Series {
+	return *banta.GarmanKlassVol(open, high, low, close, period)
+}
+
+func YangZhangVol(open, high, low, close *Series, period int) Series {
+	return *banta.YangZhangVol(open, high, low, close, period)
+}
+
+func LorentzianKNN(close, f1, f2, f3, f4 *Series, lookback, k, horizon, stride int) Series {
+	return *banta.LorentzianKNN(close, f1, f2, f3, f4, lookback, k, horizon, stride)
+}
+
+func RollingKMeans3(src *Series, period, maxIter int) [4]Series {
+	cls, low, mid, high := banta.RollingKMeans3(src, period, maxIter)
+	return [4]Series{*cls, *low, *mid, *high}
+}
