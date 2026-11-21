@@ -1,7 +1,6 @@
 package banta
 
 import "fmt"
-import "github.com/banbox/banta/tav"
 import "math"
 
 /*
@@ -801,7 +800,31 @@ func ULTOSC(high, low, close *Series, short, medium, long int) *Series {
 func Fisher(high, low *Series, period int) *Series {
 	r := high.To("_fisher", pkey(ikey(low.ID), ikey(period)))
 	if !r.Cached() {
-		r.Append(last(tav.Fisher(hist(high), hist(low), period)))
+		if period < 1 || high.Len() < period || low.Len() < period {
+			r.Append(math.NaN())
+			return r
+		}
+		u, d := high.Get(period-1), low.Get(period-1)
+		for i := period - 2; i >= 0; i-- {
+			if v := high.Get(i); v > u {
+				u = v
+			}
+			if v := low.Get(i); v < d {
+				d = v
+			}
+		}
+		if u == d {
+			r.Append(math.NaN())
+			return r
+		}
+		x := 2*((high.Get(0)+low.Get(0))/2-d)/(u-d) - 1
+		if x > .999 {
+			x = .999
+		}
+		if x < -.999 {
+			x = -.999
+		}
+		r.Append(.5 * math.Log((1+x)/(1-x)))
 	}
 	return r
 }
@@ -889,7 +912,13 @@ func STOCHF(close, high, low *Series, period int, smooth ...int) (*Series, *Seri
 func WilliamsPercent(high, low, close *Series, period int) *Series {
 	r := close.To("_williams_percent", pkey(ikey(high.ID), ikey(low.ID), ikey(period)))
 	if !r.Cached() {
-		r.Append(last(tav.WilliamsPercent(hist(high), hist(low), hist(close), period)))
+		u, _, d := Donchian(high, low, period)
+		uv, dv := u.Get(0), d.Get(0)
+		if !math.IsNaN(uv) && !math.IsNaN(dv) && uv != dv {
+			r.Append((uv - close.Get(0)) / (uv - dv) * -100)
+		} else {
+			r.Append(math.NaN())
+		}
 	}
 	return r
 }

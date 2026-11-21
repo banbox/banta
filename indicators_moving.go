@@ -1,6 +1,5 @@
 package banta
 
-import "github.com/banbox/banta/tav"
 import "math"
 
 /*
@@ -385,8 +384,14 @@ func VWAP(first, second *Series, rest ...*Series) *Series {
 func MAMA(obj *Series, fast, slow float64) (*Series, *Series) {
 	r := obj.To("_mama", pkey(fkey(fast), fkey(slow)))
 	if !r.Cached() {
-		a, b := tav.MAMA(hist(obj), fast, slow)
-		r.Append([]float64{last(a), last(b)})
+		if math.IsNaN(fast) || math.IsNaN(slow) {
+			r.Append([]float64{math.NaN(), math.NaN()})
+		} else {
+			p := int(math.Max(1, math.Round((fast+slow)/2)))
+			m := EMA(obj, p)
+			f := EMA(m, p)
+			r.Append([]float64{m.Get(0), f.Get(0)})
+		}
 	}
 	return r, r.Cols[0]
 }
@@ -518,7 +523,7 @@ func SMA(obj *Series, period int) *Series {
 	}
 	if !res.Cached() {
 		midObj := Sum(obj, period)
-		if midObj.Len() >= period {
+		if period > 0 {
 			res.Append(midObj.Get(0) / float64(period))
 		} else {
 			res.Append(math.NaN())
@@ -532,7 +537,49 @@ func SSF(obj *Series, period int) *Series {
 	if r.Cached() {
 		return r
 	}
-	r.Append(last(tav.SSF(hist(obj), period)))
+	if period < 1 {
+		r.Append(math.NaN())
+		return r
+	}
+	s, _ := r.More.(*ssfState)
+	if s == nil {
+		s = &ssfState{prevIn: math.NaN(), p: math.NaN(), pp: math.NaN()}
+		r.More = s
+		r.DupMore = func(more interface{}) interface{} {
+			cp := *more.(*ssfState)
+			return &cp
+		}
+	}
+	v := obj.Get(0)
+	if math.IsNaN(v) {
+		r.Append(math.NaN())
+		return r
+	}
+	s.validCount++
+	if s.validCount < period {
+		s.prevIn = v
+		r.Append(math.NaN())
+		return r
+	}
+	if s.validCount == period {
+		s.prevIn = v
+		s.p = v
+		r.Append(v)
+		return r
+	}
+	a := math.Exp(-1.4142135623730951 * math.Pi / float64(period))
+	b := 2 * a * math.Cos(1.4142135623730951*math.Pi/float64(period))
+	c2, c3 := b, -a*a
+	c1 := 1 - c2 - c3
+	pp := s.pp
+	if math.IsNaN(pp) {
+		pp = s.p
+	}
+	out := c1*(v+s.prevIn)/2 + c2*s.p + c3*pp
+	s.pp = s.p
+	s.p = out
+	s.prevIn = v
+	r.Append(out)
 	return r
 }
 
@@ -593,7 +640,71 @@ func VIDYA(obj *Series, period int) *Series {
 	if r.Cached() {
 		return r
 	}
-	r.Append(last(tav.VIDYA(hist(obj), period)))
+	if period < 1 {
+		r.Append(math.NaN())
+		return r
+	}
+	s, _ := r.More.(*vidyaState)
+	if s == nil {
+		s = &vidyaState{
+			diffs:   make([]float64, 0, period),
+			prevIn:  math.NaN(),
+			prevOut: math.NaN(),
+		}
+		r.More = s
+		r.DupMore = func(more interface{}) interface{} {
+			m := more.(*vidyaState)
+			return &vidyaState{
+				diffs:      append([]float64(nil), m.diffs...),
+				prevIn:     m.prevIn,
+				prevOut:    m.prevOut,
+				initSum:    m.initSum,
+				validCount: m.validCount,
+			}
+		}
+	}
+	v := obj.Get(0)
+	if math.IsNaN(v) {
+		r.Append(math.NaN())
+		return r
+	}
+	if s.validCount > 0 {
+		d := v - s.prevIn
+		if len(s.diffs) < period {
+			s.diffs = append(s.diffs, d)
+		} else {
+			copy(s.diffs, s.diffs[1:])
+			s.diffs[period-1] = d
+		}
+	}
+	s.prevIn = v
+	s.validCount++
+	if s.validCount < period {
+		s.initSum += v
+		r.Append(math.NaN())
+		return r
+	}
+	if s.validCount == period {
+		s.initSum += v
+		s.prevOut = s.initSum / float64(period)
+		r.Append(s.prevOut)
+		return r
+	}
+	gain, loss := 0.0, 0.0
+	for _, d := range s.diffs {
+		if d > 0 {
+			gain += d
+		} else {
+			loss -= d
+		}
+	}
+	cmo := 0.0
+	if gain+loss != 0 {
+		cmo = math.Abs((gain - loss) / (gain + loss))
+	}
+	alpha := 2.0 / float64(period+1)
+	s.prevOut = s.prevOut + alpha*cmo*(v-s.prevOut)
+	r.Append(s.prevOut)
 	return r
 }
 

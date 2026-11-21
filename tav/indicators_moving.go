@@ -204,17 +204,34 @@ func SSF(data []float64, period int) []float64 {
 	b := 2 * a * math.Cos(1.4142135623730951*math.Pi/float64(period))
 	c2, c3 := b, -a*a
 	c1 := 1 - c2 - c3
-	for i := period - 1; i < n; i++ {
-		if i == period-1 {
-			out[i] = data[i]
-		} else {
-			p := out[i-1]
-			pp := out[i-2]
-			if math.IsNaN(pp) {
-				pp = p
-			}
-			out[i] = c1*(data[i]+data[i-1])/2 + c2*p + c3*pp
+	prevIn := math.NaN()
+	p := math.NaN()
+	pp := math.NaN()
+	validCount := 0
+	for i, v := range data {
+		if math.IsNaN(v) {
+			continue
 		}
+		validCount++
+		if validCount < period {
+			prevIn = v
+			continue
+		}
+		if validCount == period {
+			prevIn = v
+			p = v
+			out[i] = v
+			continue
+		}
+		prev2 := pp
+		if math.IsNaN(prev2) {
+			prev2 = p
+		}
+		cur := c1*(v+prevIn)/2 + c2*p + c3*prev2
+		pp = p
+		p = cur
+		prevIn = v
+		out[i] = cur
 	}
 	return out
 }
@@ -267,29 +284,50 @@ func VIDYA(data []float64, period int) []float64 {
 		return out
 	}
 	alpha := 2.0 / float64(period+1)
-	for i := period - 1; i < n; i++ {
-		if i == period-1 {
-			s := 0.
-			for j := i - period + 1; j <= i; j++ {
-				s += data[j]
-			}
-			out[i] = s / float64(period)
+	diffs := make([]float64, 0, period)
+	prevIn := math.NaN()
+	prevOut := math.NaN()
+	initSum := 0.0
+	validCount := 0
+	for i, v := range data {
+		if math.IsNaN(v) {
 			continue
 		}
-		gain, loss := 0., 0.
-		for j := i - period + 1; j <= i; j++ {
-			d := data[j] - data[j-1]
+		if validCount > 0 {
+			d := v - prevIn
+			if len(diffs) < period {
+				diffs = append(diffs, d)
+			} else {
+				copy(diffs, diffs[1:])
+				diffs[period-1] = d
+			}
+		}
+		prevIn = v
+		validCount++
+		if validCount < period {
+			initSum += v
+			continue
+		}
+		if validCount == period {
+			initSum += v
+			prevOut = initSum / float64(period)
+			out[i] = prevOut
+			continue
+		}
+		gain, loss := 0.0, 0.0
+		for _, d := range diffs {
 			if d > 0 {
 				gain += d
 			} else {
 				loss -= d
 			}
 		}
-		cmo := 0.
+		cmo := 0.0
 		if gain+loss != 0 {
 			cmo = math.Abs((gain - loss) / (gain + loss))
 		}
-		out[i] = out[i-1] + alpha*cmo*(data[i]-out[i-1])
+		prevOut = prevOut + alpha*cmo*(v-prevOut)
+		out[i] = prevOut
 	}
 	return out
 }

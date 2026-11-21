@@ -362,9 +362,78 @@ func ichimokuMidpoint(high, low *Series, period int) float64 {
 }
 
 func KST(obj *Series, r1, r2, r3, r4, s1, s2, s3, s4 int) *Series {
-	r := obj.To("_kst", r1*1e7+r2*1e6+r3*1e5+r4*1e4+s1*1e3+s2*100+s3*10+s4)
+	k := pkey(ikey(r1), ikey(r2), ikey(r3), ikey(r4), ikey(s1), ikey(s2), ikey(s3), ikey(s4))
+	r := obj.To("_kst", k)
 	if !r.Cached() {
-		r.Append(last(tav.KST(hist(obj), r1, r2, r3, r4, s1, s2, s3, s4)))
+		if r1 < 0 || r2 < 0 || r3 < 0 || r4 < 0 || s1 < 1 || s2 < 1 || s3 < 1 || s4 < 1 {
+			r.Append(math.NaN())
+			return r
+		}
+		maxR := max(r1, r2, r3, r4)
+		st, _ := r.More.(*kstState)
+		if st == nil {
+			st = &kstState{
+				hist: make([]float64, 0, maxR+1),
+				sma: [4]kstSMAWin{
+					{arr: make([]float64, 0, s1)},
+					{arr: make([]float64, 0, s2)},
+					{arr: make([]float64, 0, s3)},
+					{arr: make([]float64, 0, s4)},
+				},
+			}
+			r.More = st
+			r.DupMore = func(more interface{}) interface{} {
+				m := more.(*kstState)
+				cp := &kstState{
+					hist: append([]float64(nil), m.hist...),
+				}
+				for i := range m.sma {
+					cp.sma[i] = kstSMAWin{
+						arr: append([]float64(nil), m.sma[i].arr...),
+						sum: m.sma[i].sum,
+					}
+				}
+				return cp
+			}
+		}
+		cur := obj.Get(0)
+		if len(st.hist) < maxR+1 {
+			st.hist = append(st.hist, cur)
+		} else {
+			copy(st.hist, st.hist[1:])
+			st.hist[maxR] = cur
+		}
+		rs := [4]int{r1, r2, r3, r4}
+		ss := [4]int{s1, s2, s3, s4}
+		var vals [4]float64
+		for i := 0; i < 4; i++ {
+			rocVal := math.NaN()
+			if len(st.hist) > rs[i] {
+				prev := st.hist[len(st.hist)-1-rs[i]]
+				if prev != 0 {
+					rocVal = (cur - prev) / prev * 100
+				}
+			}
+			if math.IsNaN(rocVal) {
+				vals[i] = math.NaN()
+				continue
+			}
+			w := &st.sma[i]
+			w.sum += rocVal
+			if len(w.arr) < ss[i] {
+				w.arr = append(w.arr, rocVal)
+			} else {
+				w.sum -= w.arr[0]
+				copy(w.arr, w.arr[1:])
+				w.arr[ss[i]-1] = rocVal
+			}
+			if len(w.arr) >= ss[i] {
+				vals[i] = w.sum / float64(ss[i])
+			} else {
+				vals[i] = math.NaN()
+			}
+		}
+		r.Append(vals[0] + 2*vals[1] + 3*vals[2] + 4*vals[3])
 	}
 	return r
 }
@@ -466,7 +535,32 @@ func UTBot(c, atr *Series, rate float64) *Series {
 func DX(high, low, close *Series, period int) *Series {
 	r := close.To("_dx", pkey(ikey(high.ID), ikey(low.ID), ikey(period)))
 	if !r.Cached() {
-		r.Append(last(tav.DX(hist(high), hist(low), hist(close), period)))
+		if period < 1 {
+			r.Append(math.NaN())
+			return r
+		}
+		s, _ := r.More.(*dxState)
+		if s == nil {
+			s = &dxState{prevH: math.NaN(), prevL: math.NaN(), prevC: math.NaN()}
+			r.More = s
+			r.DupMore = func(more interface{}) interface{} {
+				cp := *more.(*dxState)
+				return &cp
+			}
+		}
+		h, l, c := high.Get(0), low.Get(0), close.Get(0)
+		out := math.NaN()
+		if s.bars >= period {
+			up := math.Max(h-s.prevH, 0)
+			dn := math.Max(s.prevL-l, 0)
+			tr := math.Max(h-l, math.Max(math.Abs(h-s.prevC), math.Abs(l-s.prevC)))
+			if tr != 0 {
+				out = math.Abs(up-dn) / (up + dn) * 100
+			}
+		}
+		s.prevH, s.prevL, s.prevC = h, l, c
+		s.bars++
+		r.Append(out)
 	}
 	return r
 }

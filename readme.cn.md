@@ -126,6 +126,9 @@ func OnBar(symbol string, timeframe string, bar *ta.Kline) {
 ### Ichimoku 的周期与取值
 `Ichimoku(high, low, close, conversion, base, span)` 按 bar 数解释周期，返回转换线、基准线、span A、span B 和滞后收盘价。等长输入和正周期时仅扫描当前窗口，不重算全部历史；span A/B 不前移，滞后线取 base 根 bar 前的 close，与 `tav.Ichimoku` 保持一致。窗口最早值为 NaN 时对应极值仍为 NaN，后续 NaN 按比较规则忽略。历史裁剪后按保留历史判断预热；同一 close 和参数在同 bar 内复用首次调用结果。
 
+### 全量转增量状态机与 `Cut` 零漂移保证
+所有流式状态指标（包括递归型 `PMAX`、`KeltnerChannel`、`KeltnerWBand`、`VIDYA`、`SSF`、`MAMA` 以及窗口型 `Donchian`、`DonchianPBand`、`WilliamsPercent`、`Fisher`、`Correlation`、`KST`、`DX`、`VPCI`）均采用 `O(1)` 或 `O(period)` 增量状态推进/局部窗口读取，不再每 bar 拷贝整段 `Series.Data` 调 `tav.*` 全量重算；即使长周期实盘/回测多次触发 `Series.Cut` 裁剪历史缓存，递归状态与跨序列对齐（如 `Close` 与 `Volume`）也保持与未裁剪全历史 `tav.*` 逐根一致，并通过 `DupMore` 保证 `BarEnv.Clone()` 状态完全隔离。
+
 ### 核心理念
 传统的技术分析库比如`ta-lib`和`pandas-ta`这些库非常流行，也进行了很多性能优化，在一次性计算几百上千跟K线时速度非常快。  
 但在你的机器人实盘运行使用这些库时，每次收到新的K线都要同时传入前面几百个K线数据，如果运行的标的更多一些，或者如果在1m甚至1s上运行时，计算延迟就会大到无法忍受。  

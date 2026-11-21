@@ -252,6 +252,45 @@ type supertrendState struct {
 	up        bool
 }
 
+type pmaxState struct {
+	fu        float64
+	fl        float64
+	prevClose float64
+	up        bool
+}
+
+type ssfState struct {
+	prevIn     float64
+	p          float64
+	pp         float64
+	validCount int
+}
+
+type vidyaState struct {
+	diffs      []float64
+	prevIn     float64
+	prevOut    float64
+	initSum    float64
+	validCount int
+}
+
+type kstSMAWin struct {
+	arr []float64
+	sum float64
+}
+
+type kstState struct {
+	hist []float64
+	sma  [4]kstSMAWin
+}
+
+type dxState struct {
+	prevH float64
+	prevL float64
+	prevC float64
+	bars  int
+}
+
 type adlState struct {
 	cum float64
 }

@@ -1,6 +1,5 @@
 package banta
 
-import "github.com/banbox/banta/tav"
 import "math"
 
 // Donchian returns upper, middle and lower channels, including the current
@@ -9,14 +8,19 @@ func Donchian(high, low *Series, period int) (*Series, *Series, *Series) {
 	res := high.To("_donchian", pkey(ikey(low.ID), ikey(period)))
 	if !res.Cached() {
 		up, dn := math.NaN(), math.NaN()
-		if period > 0 && high.Len() >= period && !math.IsNaN(high.Get(0)) && !math.IsNaN(low.Get(0)) {
+		if period > 0 && high.Len() >= period && low.Len() >= period && !math.IsNaN(high.Get(0)) && !math.IsNaN(low.Get(0)) {
 			up, dn = high.Get(0), low.Get(0)
 			for i := 1; i < period; i++ {
-				if high.Get(i) > up {
-					up = high.Get(i)
+				hi, lo := high.Get(i), low.Get(i)
+				if math.IsNaN(hi) || math.IsNaN(lo) {
+					up, dn = math.NaN(), math.NaN()
+					break
 				}
-				if low.Get(i) < dn {
-					dn = low.Get(i)
+				if hi > up {
+					up = hi
+				}
+				if lo < dn {
+					dn = lo
 				}
 			}
 		}
@@ -32,7 +36,13 @@ func Donchian(high, low *Series, period int) (*Series, *Series, *Series) {
 func DonchianPBand(high, low, close *Series, period int) *Series {
 	r := close.To("_donchian_pband", pkey(ikey(high.ID), ikey(low.ID), ikey(period)))
 	if !r.Cached() {
-		r.Append(last(tav.DonchianPBand(hist(high), hist(low), hist(close), period)))
+		u, _, d := Donchian(high, low, period)
+		uv, dv := u.Get(0), d.Get(0)
+		if !math.IsNaN(uv) && !math.IsNaN(dv) && uv != dv {
+			r.Append((close.Get(0) - dv) / (uv - dv))
+		} else {
+			r.Append(math.NaN())
+		}
 	}
 	return r
 }
@@ -43,10 +53,22 @@ func KeltnerChannel(high, low, close *Series, period int, multiplier float64) (*
 	m := close.To("_kc_m", k)
 	l := close.To("_kc_l", k)
 	if !u.Cached() {
-		a, b, c := tav.KeltnerChannel(hist(high), hist(low), hist(close), period, multiplier)
-		u.Append(last(a))
-		m.Append(last(b))
-		l.Append(last(c))
+		if period < 1 {
+			u.Append(math.NaN())
+			m.Append(math.NaN())
+			l.Append(math.NaN())
+			return u, m, l
+		}
+		mv := EMA(close, period).Get(0)
+		av := ATR(high, low, close, period).Get(0)
+		m.Append(mv)
+		if !math.IsNaN(mv) && !math.IsNaN(av) {
+			u.Append(mv + multiplier*av)
+			l.Append(mv - multiplier*av)
+		} else {
+			u.Append(math.NaN())
+			l.Append(math.NaN())
+		}
 	}
 	return u, m, l
 }
@@ -54,7 +76,13 @@ func KeltnerChannel(high, low, close *Series, period int, multiplier float64) (*
 func KeltnerWBand(high, low, close *Series, period int, mult float64) *Series {
 	r := close.To("_keltner_wband", pkey(ikey(high.ID), ikey(low.ID), ikey(period), fkey(mult)))
 	if !r.Cached() {
-		r.Append(last(tav.KeltnerWBand(hist(high), hist(low), hist(close), period, mult)))
+		u, m, d := KeltnerChannel(high, low, close, period, mult)
+		mv := m.Get(0)
+		if !math.IsNaN(mv) && mv != 0 {
+			r.Append((u.Get(0) - d.Get(0)) / mv)
+		} else {
+			r.Append(math.NaN())
+		}
 	}
 	return r
 }
@@ -64,9 +92,53 @@ func PMAX(high, low, close *Series, period int, multiplier float64) (*Series, *S
 	p := close.To("_pmax", k)
 	d := close.To("_pmax_dir", k)
 	if !p.Cached() {
-		a, b := tav.PMAX(hist(high), hist(low), hist(close), period, multiplier)
-		p.Append(last(a))
-		d.Append(last(b))
+		if period < 1 {
+			p.Append(math.NaN())
+			d.Append(math.NaN())
+			return p, d
+		}
+		s, _ := p.More.(*pmaxState)
+		if s == nil {
+			s = &pmaxState{fu: math.NaN(), fl: math.NaN(), prevClose: math.NaN(), up: true}
+			p.More = s
+			p.DupMore = func(more interface{}) interface{} {
+				cp := *more.(*pmaxState)
+				return &cp
+			}
+		}
+		mv := EMA(close, period).Get(0)
+		av := ATR(high, low, close, period).Get(0)
+		c := close.Get(0)
+		if math.IsNaN(mv) || math.IsNaN(av) {
+			s.prevClose = c
+			p.Append(math.NaN())
+			d.Append(math.NaN())
+			return p, d
+		}
+		bu, bl := mv+multiplier*av, mv-multiplier*av
+		if math.IsNaN(s.fu) {
+			s.fu, s.fl = bu, bl
+		} else {
+			if bu < s.fu || s.prevClose > s.fu {
+				s.fu = bu
+			}
+			if bl > s.fl || s.prevClose < s.fl {
+				s.fl = bl
+			}
+			if s.up && mv < s.fl {
+				s.up = false
+			} else if !s.up && mv > s.fu {
+				s.up = true
+			}
+		}
+		s.prevClose = c
+		if s.up {
+			p.Append(s.fl)
+			d.Append(1.0)
+		} else {
+			p.Append(s.fu)
+			d.Append(-1.0)
+		}
 	}
 	return p, d
 }

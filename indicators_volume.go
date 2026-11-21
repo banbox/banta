@@ -1,6 +1,5 @@
 package banta
 
-import "github.com/banbox/banta/tav"
 import "math"
 
 /*
@@ -220,7 +219,17 @@ func OBV(close, volume *Series) *Series {
 func VPCI(close, volume *Series, period int) *Series {
 	r := close.To("_vpci", pkey(ikey(volume.ID), ikey(period)))
 	if !r.Cached() {
-		r.Append(last(tav.VPCI(hist(close), hist(volume), period)))
+		if period < 1 {
+			r.Append(math.NaN())
+			return r
+		}
+		vw := VWMA(close, volume, period).Get(0)
+		sm := SMA(close, period).Get(0)
+		if !math.IsNaN(vw) && !math.IsNaN(sm) {
+			r.Append(vw - sm)
+		} else {
+			r.Append(math.NaN())
+		}
 	}
 	return r
 }

@@ -1,6 +1,5 @@
 package banta
 
-import "github.com/banbox/banta/tav"
 import "math"
 import "slices"
 
@@ -50,7 +49,26 @@ func Slope(obj *Series, period int) *Series {
 func Correlation(a, b *Series, period int) *Series {
 	r := a.To("_correlation", pkey(ikey(b.ID), ikey(period)))
 	if !r.Cached() {
-		r.Append(last(tav.Correlation(hist(a), hist(b), period)))
+		if period < 1 || a.Len() < period || b.Len() < period {
+			r.Append(math.NaN())
+			return r
+		}
+		var sx, sy, sxx, syy, sxy float64
+		for i := period - 1; i >= 0; i-- {
+			ax, by := a.Get(i), b.Get(i)
+			sx += ax
+			sy += by
+			sxx += ax * ax
+			syy += by * by
+			sxy += ax * by
+		}
+		n := float64(period)
+		den := math.Sqrt((n*sxx - sx*sx) * (n*syy - sy*sy))
+		if den != 0 {
+			r.Append((n*sxy - sx*sy) / den)
+		} else {
+			r.Append(math.NaN())
+		}
 	}
 	return r
 }
