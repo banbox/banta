@@ -243,3 +243,6 @@ d_line = kdj_result[1]
 j_line = kdj_result[2]
 print(f"K-line: {[f'{x:.2f}' for x in list(k_line)[-5:]]}")
 ```
+
+缠论诊断日志默认使用主机时区。应用可调用 `banta.SetDisplayLocation` 指定展示时区。
+K 线时间和会话锚点使用 Unix 毫秒。

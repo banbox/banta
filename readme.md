@@ -236,3 +236,7 @@ k_line = kdj_result[0]
 d_line = kdj_result[1]
 j_line = kdj_result[2]
 print(f"K-line: {[f'{x:.2f}' for x in list(k_line)[-5:]]}")
+
+Chanlun diagnostic timestamps use the host timezone by default. Applications
+can select a timezone with `banta.SetDisplayLocation`. Bar times and session
+anchors are Unix milliseconds.

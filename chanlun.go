@@ -2,7 +2,6 @@ package banta
 
 import (
 	"fmt"
-	"log"
 	"math"
 	"time"
 )
@@ -138,7 +137,7 @@ func setDebug(val bool) {
 func (p *CPoint) Move(barId int, price float64) *CPoint {
 	if p.BarId != barId || p.Price != price {
 		if debugCL {
-			log.Printf("point move %s -> (%v, %.3f)\n", p.StrPoint(), barId, price)
+			debugLogf("point move %s -> (%v, %.3f)\n", p.StrPoint(), barId, price)
 		}
 		c := p.Graph
 		if p.StartPen != nil {
@@ -346,7 +345,7 @@ func (s *CSeg) SetEnd(p *CPoint) {
 		s.End.EndSeg = nil
 	}
 	if debugCL {
-		log.Printf("set seg %s - %s end: %s\n", s.Start.StrPoint(), s.End.StrPoint(), p.StrPoint())
+		debugLogf("set seg %s - %s end: %s\n", s.Start.StrPoint(), s.End.StrPoint(), p.StrPoint())
 	}
 	s.End = p
 	p.EndSeg = s
@@ -431,7 +430,7 @@ func (s *CSeg) CalcFeatures() {
 		}
 	}
 	if debugCL {
-		log.Printf("seg %s, update feas, %v -> %v\n", s.String(), oldNum, len(s.Feas))
+		debugLogf("seg %s, update feas, %v -> %v\n", s.String(), oldNum, len(s.Feas))
 	}
 }
 
@@ -606,7 +605,7 @@ AddPen 添加到Pens
 */
 func (c *CGraph) AddPen(pen *CPen) {
 	if debugCL {
-		log.Printf("new %v pen %s\n", pen.Dirt, pen.String())
+		debugLogf("new %v pen %s\n", pen.Dirt, pen.String())
 	}
 	if len(c.Pens) > 0 {
 		last := c.Pens[len(c.Pens)-1]
@@ -672,7 +671,7 @@ func (c *CGraph) Bar(v int) *Kline {
 func (c *CGraph) Remove(o interface{}) bool {
 	if pen, ok := o.(*CPen); ok {
 		if debugCL {
-			log.Printf("remove pen: %s\n", pen.String())
+			debugLogf("remove pen: %s\n", pen.String())
 		}
 		pen.Clear()
 		c.Pens = RemoveFromArr(c.Pens, pen, 1)
@@ -684,7 +683,7 @@ func (c *CGraph) Remove(o interface{}) bool {
 		}
 	} else if seg, ok := o.(*CSeg); ok {
 		if debugCL {
-			log.Printf("remove seg: %s\n", seg.String())
+			debugLogf("remove seg: %s\n", seg.String())
 		}
 		seg.Clear()
 		c.Segs = RemoveFromArr(c.Segs, seg, 1)
@@ -693,7 +692,7 @@ func (c *CGraph) Remove(o interface{}) bool {
 		}
 	} else if trend, ok := o.(*CTrend); ok {
 		if debugCL {
-			log.Printf("remove trend: %s\n", trend.String())
+			debugLogf("remove trend: %s\n", trend.String())
 		}
 		trend.Clear()
 		c.Trends = RemoveFromArr(c.Trends, trend, 1)
@@ -813,8 +812,8 @@ func (c *CGraph) Parse() {
 			}
 		}
 		if debugCL {
-			dateStr := time.Unix(cb.Time/1000, 0).Format("2006-01-02 15:04:05")
-			log.Printf("[%s] point %s, up: %v\n", dateStr, pt.StrPoint(), isUp)
+			dateStr := time.UnixMilli(cb.Time).In(displayTimezone()).Format(time.RFC3339)
+			debugLogf("[%s] point %s, up: %v\n", dateStr, pt.StrPoint(), isUp)
 		}
 		if pv != nil {
 			pen := pv.PenTo(pt)
@@ -1024,7 +1023,7 @@ func (c *CGraph) buildSegs() {
 			c.AddSeg(next)
 			next.CalcFeatures()
 			if debugCL {
-				log.Printf("new seg: %s\n", next.String())
+				debugLogf("new seg: %s\n", next.String())
 			}
 			seg = next
 		}
@@ -1063,13 +1062,13 @@ func (c *CGraph) buildFirstSeg(penIdx int) *CSeg {
 				seg.AddFeature(pen3.Prev.ToFeature())
 				c.AddSeg(seg)
 				if debugCL {
-					log.Printf("first %v seg %s\n", seg.Dirt, seg.String())
+					debugLogf("first %v seg %s\n", seg.Dirt, seg.String())
 				}
 				return seg
 			} else {
 				// 与第一笔方向不同，第一笔不能作为线段起始
 				if debugCL {
-					log.Printf("first pen can not build seg: %s\n", pen.String())
+					debugLogf("first pen can not build seg: %s\n", pen.String())
 				}
 				return c.buildFirstSeg(initIdx + 1)
 			}
