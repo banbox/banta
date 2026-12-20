@@ -2,7 +2,6 @@ package banta
 
 import (
 	"math"
-	"math/bits"
 )
 
 // (cur-min)*100/(max-min)
@@ -96,24 +95,16 @@ func pkey(values ...uint64) int {
 			return int(values[0]<<48 | values[1]<<32 | values[2]<<16 | values[3])
 		}
 	}
-	if len(values) == 2 {
-		return int(values[0] ^ bits.RotateLeft64(values[1], 23))
-	}
-	if len(values) == 3 {
-		return int(values[0] ^ bits.RotateLeft64(values[1], 23) ^ bits.RotateLeft64(values[2], 47))
-	}
-	if len(values) == 4 {
-		return int(values[0] ^ bits.RotateLeft64(values[1], 23) ^ bits.RotateLeft64(values[2], 47) ^ bits.RotateLeft64(values[3], 11))
-	}
-	h := uint64(len(values)) + 0x9e3779b97f4a7c15
+	// Generic path: multiply-xorshift per element (order- and length-sensitive).
+	// XOR/rotate folding is deliberately avoided because structured inputs
+	// (float bit patterns, nearby series IDs) collide.
+	h := uint64(len(values)) * 0x9e3779b97f4a7c15
 	for _, value := range values {
-		h ^= value + 0x9e3779b97f4a7c15 + (h << 6) + (h >> 2)
+		h = (h ^ value) * 0xbf58476d1ce4e5b9
+		h ^= h >> 32
 	}
-	h ^= h >> 30
-	h *= 0xbf58476d1ce4e5b9
-	h ^= h >> 27
 	h *= 0x94d049bb133111eb
-	h ^= h >> 31
+	h ^= h >> 29
 	return int(h)
 }
 

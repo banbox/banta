@@ -97,7 +97,7 @@ KAMABy Kaufman Adaptive Moving Average
 period: 10, fast: 2, slow: 30
 */
 func KAMABy(obj *Series, period int, fast, slow int) *Series {
-	res := obj.To("_kama", period*10000+slow*100+fast)
+	res := obj.To("_kama", pkey(ikey(period), ikey(slow), ikey(fast)))
 	if res.Cached() {
 		return res
 	}

@@ -5,7 +5,7 @@ import "math"
 // PivotHigh/PivotLow confirm an extremum left/right bars after it occurs,
 // matching Pine ta.pivothigh/ta.pivotlow output timing.
 func PivotHigh(src *Series, left, right int) *Series {
-	res := src.To("_pivothigh", left*1000+right)
+	res := src.To("_pivothigh", pkey(ikey(left), ikey(right)))
 	if !res.Cached() {
 		idx := right
 		if len(src.Data) < left+right+1 {
@@ -310,7 +310,7 @@ func CDLDARKCLOUDCOVER(open, high, low, close *Series) *Series {
 }
 
 func PivotLow(src *Series, left, right int) *Series {
-	res := src.To("_pivotlow", left*1000+right)
+	res := src.To("_pivotlow", pkey(ikey(left), ikey(right)))
 	if !res.Cached() {
 		idx := right
 		if len(src.Data) < left+right+1 {

@@ -70,7 +70,7 @@ https://www.tradingview.com/support/solutions/43000501979-chaikin-oscillator/
 short: 3, long: 10
 */
 func ChaikinOsc(env *BarEnv, shortLen int, longLen int) *Series {
-	res := env.Close.To("_chaikinosc", pkey(ikey(env.High.ID), ikey(env.Low.ID), ikey(env.Volume.ID), ikey(shortLen*1000+longLen)))
+	res := env.Close.To("_chaikinosc", pkey(ikey(env.High.ID), ikey(env.Low.ID), ikey(env.Volume.ID), ikey(shortLen), ikey(longLen)))
 	if res.Cached() {
 		return res
 	}
@@ -119,7 +119,7 @@ func ADLHLCV(high, low, close, volume *Series) *Series {
 // ADOSC is the Chaikin/Accumulation-Distribution oscillator. It returns
 // EMA(ADL, fast) - EMA(ADL, slow), with fast and slow periods in bars.
 func ADOSC(env *BarEnv, fast, slow int) *Series {
-	key := pkey(ikey(env.High.ID), ikey(env.Low.ID), ikey(env.Volume.ID), ikey(fast*100000+slow))
+	key := pkey(ikey(env.High.ID), ikey(env.Low.ID), ikey(env.Volume.ID), ikey(fast), ikey(slow))
 	res := env.Close.To("_adosc", key)
 	if res.Cached() {
 		return res

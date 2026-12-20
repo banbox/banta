@@ -66,7 +66,7 @@ suggest period: 9
 maType: 0: ta-lib   1: tradingView
 */
 func CMOBy(obj *Series, period int, maType int) *Series {
-	res := obj.To("_cmo", period*10+maType)
+	res := obj.To("_cmo", pkey(ikey(period), ikey(maType)))
 	if res.Cached() {
 		return res
 	}
@@ -171,7 +171,7 @@ vtype: 0 Calculation in TradingView method
 	crsi = (rsi + ud + roc) / 3
 */
 func CRSIBy(obj *Series, period, upDn, roc, vtype int) *Series {
-	res := obj.To("_crsi", roc*100000+vtype*10000+upDn*100+period)
+	res := obj.To("_crsi", pkey(ikey(roc), ikey(vtype), ikey(upDn), ikey(period)))
 	if res.Cached() {
 		return res
 	}
@@ -290,7 +290,7 @@ return (K, D, RSV)
 */
 func KDJBy(high *Series, low *Series, close *Series, period int, sm1 int, sm2 int, maBy string) (*Series, *Series, *Series) {
 	byVal, _ := kdjTypes[maBy]
-	res := high.To("_kdj", pkey(ikey(low.ID), ikey(close.ID), ikey(period*100000+sm1*1000+sm2*10+byVal)))
+	res := high.To("_kdj", pkey(ikey(low.ID), ikey(close.ID), ikey(period), ikey(sm1), ikey(sm2), ikey(byVal)))
 	if !res.Cached() {
 		if !res.Cached() {
 			rsv := Stoch(high, low, close, period)
@@ -349,7 +349,7 @@ https://theforexgeek.com/relative-momentum-index/
 period: 14, montLen: 3
 */
 func RMI(obj *Series, period int, montLen int) *Series {
-	res := obj.To("_rmi", period*1000+montLen)
+	res := obj.To("_rmi", pkey(ikey(period), ikey(montLen)))
 	if res.Cached() {
 		return res
 	}
@@ -555,7 +555,7 @@ rsiLen: 14, stochLen: 14, maK: 3, maD: 3
 return [fastK, fastD]
 */
 func StochRSI(obj *Series, rsiLen int, stochLen int, maK int, maD int) (*Series, *Series) {
-	res := obj.To("_stoch_rsi", rsiLen*100000+stochLen*1000+maK*10+maD)
+	res := obj.To("_stoch_rsi", pkey(ikey(rsiLen), ikey(stochLen), ikey(maK), ikey(maD)))
 	if !res.Cached() {
 		if !res.Cached() {
 			rsi := RSI(obj, rsiLen)
@@ -770,7 +770,7 @@ func StochF(high, low, close *Series, period int, smooth ...int) (*Series, *Seri
 
 // Ultimate Oscillator, with the canonical 7/14/28 periods and 4/2/1 weights.
 func ULTOSC(high, low, close *Series, short, medium, long int) *Series {
-	key := pkey(ikey(high.ID), ikey(low.ID), ikey(short*1000000+medium*1000+long))
+	key := pkey(ikey(high.ID), ikey(low.ID), ikey(short), ikey(medium), ikey(long))
 	res := close.To("_ultosc", key)
 	if !res.Cached() {
 		prev := close.Back(1).Get(0)

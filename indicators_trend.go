@@ -134,7 +134,7 @@ return [Plus DM, Minus DM]
 */
 func pluMinDMBy(high *Series, low *Series, close *Series, period, method int) (*Series, *Series) {
 	// 初始化相关的系列
-	res := close.To("_PluMinDM", pkey(ikey(high.ID), ikey(low.ID), ikey(period*10+method)))
+	res := close.To("_PluMinDM", pkey(ikey(high.ID), ikey(low.ID), ikey(period), ikey(method)))
 	if res.Cached() {
 		return res, res.Cols[0]
 	}
@@ -319,7 +319,7 @@ func SAR(high, low *Series, step, max float64) *Series {
 func AROONOSC(high, low *Series, period int) *Series { return AroonOsc(high, low, period) }
 
 func Ichimoku(high, low, close *Series, conversion, base, span int) (*Series, *Series, *Series, *Series, *Series) {
-	r := close.To("_ichimoku", conversion*1000000+base*1000+span)
+	r := close.To("_ichimoku", pkey(ikey(high.ID), ikey(low.ID), ikey(conversion), ikey(base), ikey(span)))
 	if !r.Cached() {
 		n := close.Len()
 		if conversion <= 0 || base <= 0 || span <= 0 || high.Len() != n || low.Len() != n {
@@ -439,7 +439,7 @@ func KST(obj *Series, r1, r2, r3, r4, s1, s2, s3, s4 int) *Series {
 }
 
 func MACDBy(obj *Series, fast int, slow int, smooth int, initType int) (*Series, *Series) {
-	res := obj.To("_macd", fast*100000000+slow*1000000+smooth*100+initType)
+	res := obj.To("_macd", pkey(ikey(fast), ikey(slow), ikey(smooth), ikey(initType)))
 	if !res.Cached() {
 		if !res.Cached() {
 			short := EMABy(obj, fast, initType)
